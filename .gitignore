@@ -1,0 +1,19 @@
+node_modules/
+dist/
+out-test/
+media/viewer.js
+media/viewer.js.map
+*.vsix
+.vscode-test/
+
+# Local diagnostic scratch output
+electron.txt
+sysnode.txt
+
+# Regenerated VSIX staging copies (rebuilt by build/make-vsix.ps1)
+build/vsix/extension/
+
+# Security tooling / audit artifacts (local only, never pushed)
+.security-skills/
+security-audit*.md
+docs/security/

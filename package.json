@@ -1,0 +1,401 @@
+{
+  "name": "vnc-studio",
+  "displayName": "Vnc Studio",
+  "description": "Secure, guided VNC viewer for connecting to remote desktops from inside VS Code, with SSH tunnels, multi-hop ProxyJump, and keychain-backed passwords.",
+  "version": "1.0.0",
+  "publisher": "agentic-console",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agentic-console/vnc-studio.git"
+  },
+  "homepage": "https://github.com/agentic-console/vnc-studio#readme",
+  "bugs": {
+    "url": "https://github.com/agentic-console/vnc-studio/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "vnc",
+    "remote",
+    "viewer",
+    "rfb",
+    "desktop"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In an untrusted workspace, Vnc Studio still connects using your user/machine settings, but the executable and config paths (vncStudio.sshPath, vncStudio.nodePath, vncStudio.sshConfigPath) cannot be overridden by workspace settings.",
+      "restrictedConfigurations": [
+        "vncStudio.sshPath",
+        "vncStudio.nodePath",
+        "vncStudio.sshConfigPath"
+      ]
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "vncStudio.connect",
+        "title": "Vnc Studio: Connect (Ad-hoc)",
+        "category": "Vnc Studio",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "vncStudio.addConnection",
+        "title": "Vnc Studio: Add Connection",
+        "category": "Vnc Studio",
+        "icon": "$(add)"
+      },
+      {
+        "command": "vncStudio.connectProfile",
+        "title": "Vnc Studio: Connect to Saved Connection",
+        "category": "Vnc Studio",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "vncStudio.editConnection",
+        "title": "Vnc Studio: Edit Connection",
+        "category": "Vnc Studio",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "vncStudio.renameConnection",
+        "title": "Vnc Studio: Rename Connection",
+        "category": "Vnc Studio"
+      },
+      {
+        "command": "vncStudio.duplicateConnection",
+        "title": "Vnc Studio: Duplicate Connection",
+        "category": "Vnc Studio"
+      },
+      {
+        "command": "vncStudio.deleteConnection",
+        "title": "Vnc Studio: Delete Connection",
+        "category": "Vnc Studio",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "vncStudio.togglePin",
+        "title": "Vnc Studio: Pin / Unpin Connection",
+        "category": "Vnc Studio",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "vncStudio.forgetPassword",
+        "title": "Vnc Studio: Forget Saved Password",
+        "category": "Vnc Studio",
+        "icon": "$(key)"
+      },
+      {
+        "command": "vncStudio.connectRecent",
+        "title": "Vnc Studio: Connect to Recent",
+        "category": "Vnc Studio",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "vncStudio.saveRecentAsProfile",
+        "title": "Vnc Studio: Save Recent as Connection",
+        "category": "Vnc Studio",
+        "icon": "$(save)"
+      },
+      {
+        "command": "vncStudio.removeRecent",
+        "title": "Vnc Studio: Remove Recent",
+        "category": "Vnc Studio",
+        "icon": "$(close)"
+      },
+      {
+        "command": "vncStudio.disconnect",
+        "title": "Vnc Studio: Disconnect",
+        "category": "Vnc Studio"
+      },
+      {
+        "command": "vncStudio.disconnectAll",
+        "title": "Vnc Studio: Disconnect All Sessions",
+        "category": "Vnc Studio"
+      },
+      {
+        "command": "vncStudio.switchSession",
+        "title": "Vnc Studio: Switch Session",
+        "category": "Vnc Studio"
+      },
+      {
+        "command": "vncStudio.doctor",
+        "title": "Vnc Studio: Doctor (Diagnostics)",
+        "category": "Vnc Studio"
+      },
+      {
+        "command": "vncStudio.showLogs",
+        "title": "Vnc Studio: Show Logs",
+        "category": "Vnc Studio"
+      },
+      {
+        "command": "vncStudio.refreshConnections",
+        "title": "Vnc Studio: Refresh Connections",
+        "category": "Vnc Studio",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "vncStudio.clearRecents",
+        "title": "Vnc Studio: Clear Recent Connections",
+        "category": "Vnc Studio",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "vncStudio.connectSshHost",
+        "title": "Vnc Studio: Connect via SSH Tunnel",
+        "category": "Vnc Studio",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "vncStudio.sshConnectHost",
+        "title": "Vnc Studio: SSH Connect (Discover Display)",
+        "category": "Vnc Studio",
+        "icon": "$(remote)"
+      },
+      {
+        "command": "vncStudio.sshConnectTerminal",
+        "title": "Vnc Studio: Open SSH Terminal",
+        "category": "Vnc Studio",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "vncStudio.sshDisconnectHost",
+        "title": "Vnc Studio: Disconnect SSH Host",
+        "category": "Vnc Studio",
+        "icon": "$(debug-disconnect)"
+      },
+      {
+        "command": "vncStudio.sshReconnectHost",
+        "title": "Vnc Studio: Reconnect SSH Host",
+        "category": "Vnc Studio",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "vncStudio.refreshSshHosts",
+        "title": "Vnc Studio: Refresh SSH Tunnels",
+        "category": "Vnc Studio",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "vncStudio.openSshConfig",
+        "title": "Vnc Studio: Open SSH Config",
+        "category": "Vnc Studio",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "vncStudio.editSshConfig",
+        "title": "Vnc Studio: Edit SSH Hosts",
+        "category": "Vnc Studio",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "vncStudio.togglePinSshHost",
+        "title": "Vnc Studio: Pin/Unpin SSH Host",
+        "category": "Vnc Studio",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "vncStudio.forgetSshVncPassword",
+        "title": "Vnc Studio: Forget SSH Host VNC Password",
+        "category": "Vnc Studio",
+        "icon": "$(key)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "vncStudio",
+          "title": "Vnc Studio",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "vncStudio": [
+        {
+          "id": "vncStudio.sidebar",
+          "type": "webview",
+          "name": "Connections",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "vncStudio.addConnection",
+          "when": "view == vncStudio.sidebar",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vncStudio.connect",
+          "when": "view == vncStudio.sidebar",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vncStudio.refreshConnections",
+          "when": "view == vncStudio.sidebar",
+          "group": "navigation@3"
+        },
+        {
+          "command": "vncStudio.editSshConfig",
+          "when": "view == vncStudio.sidebar",
+          "group": "overflow@1"
+        },
+        {
+          "command": "vncStudio.openSshConfig",
+          "when": "view == vncStudio.sidebar",
+          "group": "overflow@2"
+        },
+        {
+          "command": "vncStudio.clearRecents",
+          "when": "view == vncStudio.sidebar",
+          "group": "overflow@3"
+        },
+        {
+          "command": "vncStudio.disconnectAll",
+          "when": "view == vncStudio.sidebar",
+          "group": "overflow@4"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Vnc Studio",
+      "properties": {
+        "vncStudio.defaultPort": {
+          "type": "number",
+          "default": 5900,
+          "description": "Default VNC port used when none is specified."
+        },
+        "vncStudio.connectTimeoutMs": {
+          "type": "number",
+          "default": 15000,
+          "description": "Timeout in milliseconds for establishing a connection to the remote VNC server."
+        },
+        "vncStudio.viewOnlyByDefault": {
+          "type": "boolean",
+          "default": false,
+          "description": "Open new sessions in view-only mode (no input is sent to the remote)."
+        },
+        "vncStudio.autoReconnect": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically attempt to reconnect when a session drops unexpectedly."
+        },
+        "vncStudio.maxReconnectAttempts": {
+          "type": "number",
+          "default": 5,
+          "description": "Maximum number of automatic reconnect attempts before giving up."
+        },
+        "vncStudio.idleDisconnectMinutes": {
+          "type": "number",
+          "default": 0,
+          "description": "Automatically disconnect after this many minutes of inactivity. Set to 0 to disable."
+        },
+        "vncStudio.allowInsecure": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow connecting to servers that offer no authentication or no encryption. Requires explicit acknowledgement."
+        },
+        "vncStudio.tlsRejectUnauthorized": {
+          "type": "boolean",
+          "default": false,
+          "description": "Reject TLS certificates that cannot be verified. Many VNC servers use self-signed certificates, so this is off by default."
+        },
+        "vncStudio.nodePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Full path to a system Node.js executable used to run the VNC proxy. Leave empty to use 'node' from PATH. A system Node (OpenSSL) is required for encrypted VeNCrypt/anonymous-TLS sessions."
+        },
+        "vncStudio.showCtrlAltDel": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the Ctrl+Alt+Del button in the viewer toolbar. Mainly useful for Windows login or lock screens."
+        },
+        "vncStudio.autoForwardClipboard": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically forward the local clipboard to the remote desktop when the viewer regains focus or you paste into it. Remote-to-local clipboard is always synced."
+        },
+        "vncStudio.sshConfigPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Path to the OpenSSH client config file used to discover SSH tunnel hosts. Leave empty to use the default (~/.ssh/config)."
+        },
+        "vncStudio.sshPath": {
+          "type": "string",
+          "default": "ssh",
+          "scope": "machine",
+          "description": "Path to the OpenSSH client executable used to open tunnels. Leave as 'ssh' to use the one on PATH."
+        },
+        "vncStudio.sshConnectTimeoutMs": {
+          "type": "number",
+          "default": 45000,
+          "description": "Timeout in milliseconds for an SSH tunnel (including any ProxyJump hops) to become ready before giving up. Raise this for deep multi-hop ProxyJump/ProxyCommand chains where the handshake through bastions is slow."
+        },
+        "vncStudio.sshStrictHostKey": {
+          "type": "string",
+          "default": "accept-new",
+          "enum": ["accept-new", "yes", "accept-all"],
+          "enumDescriptions": [
+            "Trust unknown hosts on first use, but reject a host whose key later changes (recommended).",
+            "Only connect to hosts already present in known_hosts; never auto-accept a new key.",
+            "Trust unknown hosts and tolerate a changed host key (least secure; use only on trusted networks)."
+          ],
+          "description": "How SSH host keys are handled for tunnels and discovery. 'accept-new' avoids first-time prompts on jump hosts without weakening protection against key changes."
+        },
+        "vncStudio.sshVerbose": {
+          "type": "boolean",
+          "default": false,
+          "description": "Pass -v to the SSH client so detailed connection diagnostics appear in the 'Vnc Studio SSH' output channel. Useful when troubleshooting authentication or ProxyJump issues."
+        },
+        "vncStudio.sshInteractiveAuth": {
+          "type": "boolean",
+          "default": true,
+          "description": "When a host needs an SSH password or key passphrase, prompt for it in an input box (password-first) instead of failing. The answer is used for discovery and the tunnel, then discarded. Disable to require key/agent authentication only."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "package": "node esbuild.js --production",
+    "compile-tests": "tsc -p ./tsconfig.test.json",
+    "lint": "eslint src --ext ts",
+    "test:unit": "npm run compile-tests && mocha \"out-test/test/unit/**/*.test.js\"",
+    "test:integration": "npm run compile-tests && node ./out-test/test/integration/runTest.js",
+    "test": "npm run test:unit"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.6",
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.90.0",
+    "@types/ws": "^8.5.10",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "@vscode/test-electron": "^2.3.9",
+    "esbuild": "^0.25.0",
+    "eslint": "^8.56.0",
+    "mocha": "^10.3.0",
+    "typescript": "^5.4.0"
+  },
+  "dependencies": {
+    "@novnc/novnc": "^1.5.0",
+    "ws": "^8.16.0"
+  },
+  "overrides": {
+    "serialize-javascript": "^7.0.7"
+  }
+}

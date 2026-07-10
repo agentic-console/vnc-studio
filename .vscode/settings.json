@@ -1,0 +1,7 @@
+{
+  "plantuml.render": "PlantUMLServer",
+  "plantuml.server": "https://www.plantuml.com/plantuml",
+  "plantuml.diagramsRoot": "docs",
+  "plantuml.exportFormat": "svg",
+  "plantuml.exportOutDir": "docs/diagrams"
+}

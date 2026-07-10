@@ -1,0 +1,385 @@
+'============================================================================
+'  Vnc Studio - Architecture (PlantUML)
+'  This file contains several diagrams. Each @startuml ... @enduml block
+'  renders as its own image.
+'    1. Component / container architecture
+'    2. Sequence: SSH-tunneled connect with conditional error handling
+'    3. Sequence: security negotiation (the encrypted proxy bridge)
+'    4. State: a single viewer session lifecycle
+'============================================================================
+
+
+'============================================================================
+' 1. COMPONENT / CONTAINER ARCHITECTURE
+'============================================================================
+@startuml VncStudio_Components
+title Vnc Studio - Component Architecture
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam rectangle {
+  BackgroundColor #FDFDFD
+  BorderColor #4C78A8
+}
+skinparam package {
+  BackgroundColor #F4F8FC
+  BorderColor #4C78A8
+}
+skinparam ArrowColor #44617B
+
+actor "User" as user
+
+package "VS Code Extension Host (Electron / Node)" as host {
+
+  component "extension.ts\n(activation + command wiring)" as ext
+
+  package "UI" {
+    component "SidebarView\n(unified webview sidebar:\nConnections + Recent,\nSSH Connect, SSH Tunnels)" as sidebar
+    component "SshConfigEditorPanel\n(visual SSH host editor,\nmethod-conditional auth)" as sshEditor
+    component "Status Bar Item" as statusBar
+  }
+
+  package "Connection orchestration" {
+    component "ConnectionManager\n(session lifecycle, reconnect,\nconditional error decoration)" as connMgr
+    component "ProfileStore\n(profiles + history)" as profileStore
+    component "Validation\n(host/port/profile)" as validation
+    component "Connection Dialogs" as dialogs
+  }
+
+  package "Viewer (per session)" {
+    component "ViewerPanel\n(webview host + expand/\nfullscreen control)" as viewerPanel
+  }
+
+  package "SSH tunneling" {
+    component "TunnelManager\n(spawns system ssh,\nref-counted, port retry,\nactive forward probe)" as tunnelMgr
+    component "sshConfig.ts\n(config parser)" as sshConfig
+    component "sshErrors.ts\n(stderr -> friendly error,\nforward-failure mapping)" as sshErrors
+    component "vncDiscovery.ts\n(find remote displays,\ncreate new display,\nprivacy-scoped)" as vncDiscovery
+    component "AskpassServer\n(loopback SSH_ASKPASS\nbridge, per-session token)" as askpass
+    component "SshSecretStore\n(keychain: host / hop / vnc\npasswords, kept off disk)" as sshSecrets
+    artifact "askpass.js\n(+ per-OS launcher)" as askpassJs
+  }
+
+  package "Proxy control" {
+    component "ProxyHostClient\n(spawns + talks to child)" as proxyClient
+  }
+
+  package "Cross-cutting" {
+    component "logger\n(redacts secrets)" as logger
+    component "doctor\n(diagnostics probe)" as doctor
+  }
+
+  component "SecretStorage" as secrets
+}
+
+package "Webview (sandboxed, CSP)" as webview {
+  component "viewer.js\n(toolbar, clipboard,\nexpand/Esc handling)" as viewerJs
+  component "noVNC RFB client" as noVNC
+}
+
+package "Proxy child process (system Node / OpenSSL)" as proxyProc {
+  component "proxyHost.ts\n(WebSocket server)" as proxyHost
+  component "vncProxy.ts\n(connect + handshake +\nbidirectional pipe)" as vncProxy
+  component "rfbHandshake.ts" as rfb
+  package "auth" {
+    component "venCrypt.ts\n(VeNCrypt + TLS)" as venCrypt
+    component "vncDesAuth.ts\n(VNC DES auth)" as desAuth
+  }
+}
+
+package "Local OS" as os {
+  component "system ssh client\n(ProxyJump chain, keys/agent)" as ssh
+  artifact "~/.ssh/config" as cfgFile
+}
+
+cloud "Remote network" as remote {
+  node "Jump host(s)\n(bastions)" as jump
+  node "Target host\nVNC server" as vncServer
+}
+
+' --- wiring ---
+user --> ext : commands
+user --> viewerJs : interact
+
+ext --> sidebar
+ext --> sshEditor
+ext --> connMgr
+ext --> tunnelMgr
+ext --> statusBar
+ext --> doctor
+
+connMgr --> profileStore
+connMgr --> dialogs
+connMgr --> validation
+connMgr --> viewerPanel : create panel
+connMgr --> proxyClient : start session
+connMgr --> tunnelMgr : ensureTunnel()\n(if SSH host)
+connMgr --> vncDiscovery : discover displays\n(key-first, then askpass)
+connMgr --> askpass : beginFlow()\n(only if key rejected)
+connMgr --> logger
+connMgr --> statusBar : render status
+profileStore --> secrets : store/read password
+
+sidebar --> sshConfig : list hosts
+sidebar --> connMgr : connect / status
+sshEditor --> sshConfig : read / surgical write
+sshEditor --> sshSecrets : store host / hop / vnc password
+tunnelMgr --> sshConfig : primaryForward()
+tunnelMgr --> sshErrors : map failures\n(+ forward-failure)
+tunnelMgr --> ssh : spawn ssh -N -T -F
+askpass --> sshSecrets : look up stored password\n(target vs hop scoped)
+askpass --> askpassJs : write launcher
+ssh ..> askpassJs : SSH_ASKPASS (loopback)
+askpassJs ..> askpass : token + prompt
+ssh --> cfgFile : reads
+ssh ..> jump : ProxyJump hops
+jump ..> vncServer : forwarded TCP to VNC :port
+
+viewerPanel <--> viewerJs : postMessage (RPC)
+viewerJs --> noVNC : drive RFB
+noVNC <--> proxyHost : WebSocket (127.0.0.1)
+
+proxyClient <--> proxyHost : spawn + IPC events
+proxyHost --> vncProxy
+vncProxy --> rfb
+rfb --> venCrypt
+rfb --> desAuth
+vncProxy --> vncServer : TCP (direct, no SSH)
+vncProxy ..> ssh : 127.0.0.1:fwd\n(tunneled via LocalForward)
+
+note right of connMgr
+  Conditional behaviour:
+  * SSH host -> open tunnel first,
+    then point proxy at 127.0.0.1:fwd
+  * Auth: key/agent first, askpass
+    password only if the key is rejected
+  * Port in use -> WARN (Open Config /
+    Use Free Port), never silent
+  * Forward prohibited/refused -> precise
+    message, non-retryable
+  * No VNC server -> non-retryable,
+    stop the reconnect loop
+end note
+
+note bottom of tunnelMgr
+  ssh binds the local -L port the moment
+  it authenticates, BEFORE the forwarded
+  channel opens. An active probe reads the
+  VNC banner through the tunnel to prove
+  the forward really works, so a broken
+  jump/forward fails with an accurate
+  message instead of looking like a dead
+  VNC server.
+end note
+
+note bottom of vncProxy
+  Single deadline covers TCP connect
+  AND RFB handshake, so a tunnel that
+  opens but has no VNC server behind it
+  fails fast instead of hanging.
+end note
+@enduml
+
+
+'============================================================================
+' 2. SEQUENCE - SSH-TUNNELED CONNECT WITH CONDITIONAL ERROR HANDLING
+'============================================================================
+@startuml VncStudio_SshConnectFlow
+title SSH-tunneled connect - conditional flow
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam sequenceArrowColor #44617B
+skinparam participant {
+  BackgroundColor #F4F8FC
+  BorderColor #4C78A8
+}
+
+actor User
+participant "SidebarView" as Tree
+participant "ConnectionManager" as CM
+participant "vncDiscovery" as DISC
+participant "AskpassServer" as AP
+participant "TunnelManager" as TM
+participant "system ssh" as SSH
+participant "ProxyHostClient\n+ vncProxy" as PX
+participant "ViewerPanel\n+ noVNC" as VP
+participant "Remote VNC" as VNC
+
+User -> Tree : click host (labhost1t)
+Tree -> CM : connectSshDiscovered(entry)
+
+group Discover displays (key-first)
+  CM -> DISC : run (BatchMode=yes, key/agent)
+  alt key/agent succeeds
+    DISC -> SSH : ssh <alias> "list VNC sessions"
+    SSH --> DISC : displays + host info
+  else key rejected (auth)
+    CM -> AP : beginFlow(alias) -> SSH_ASKPASS env
+    CM -> DISC : retry with askpass bridge
+    DISC -> SSH : ssh (prompts answered via UI)
+    SSH --> DISC : displays + host info
+  else still cannot authenticate
+    CM -> User : Open SSH Terminal to sign in manually
+  end
+  DISC --> CM : RemoteDisplay[]
+end
+
+alt no display found
+  CM -> User : offer "Create a new VNC display"
+  alt user creates a display
+    CM -> DISC : createRemoteDisplay(entry, display?)
+    DISC -> SSH : ssh <alias> "start vncserver :N"
+    SSH --> DISC : created / already running / no password set
+    DISC --> CM : CreateDisplayResult
+    CM -> CM : use the new display
+  else user declines
+    CM -> User : WARN "start a VNC session, then retry"
+  end
+else one display
+  CM -> CM : use it
+else several displays
+  CM -> User : pick a discovered display\n(or create a new one)
+end
+
+CM -> User : prompt VNC password
+
+CM -> TM : ensureTunnelTo(entry, 127.0.0.1, port)
+TM -> SSH : spawn ssh -N -T -F config <alias>
+SSH -> SSH : ProxyJump hops + key/agent auth
+
+alt SSH auth / host failure
+  SSH --> TM : stderr + non-zero exit
+  TM -> TM : mapSshError(stderr)
+  TM --> CM : throw SshTunnelError
+  CM -> User : showErrorMessage(friendly)
+else Local forward port already in use
+  SSH --> TM : "bind: address already in use"
+  TM --> CM : throw portInUse
+  CM -> User : WARN "port N in use"\n[Open SSH Config] [Use a Free Port]
+  alt user picks Open SSH Config
+    CM -> CM : run vncStudio.openSshConfig
+    CM --> User : (abort, user edits config)
+  else user picks Use a Free Port
+    CM -> TM : ensureTunnel(entry, {autoPort:true})
+    TM -> SSH : spawn ssh -L 127.0.0.1:freePort:...
+    SSH --> TM : listener ready
+    TM --> CM : SshForward(freePort)
+  end
+else Tunnel established
+  SSH --> TM : local listener ready
+  TM -> TM : probeForward() - read VNC banner\nthrough the tunnel
+  alt forward prohibited / refused
+    SSH --> TM : stderr "administratively prohibited"\nor "connect failed"
+    TM -> TM : mapForwardError(stderr)
+    TM --> CM : throw forwardFailed
+    CM -> User : precise message\n(non-retryable)
+  else forward verified
+    TM --> CM : SshForward(127.0.0.1:port)
+  end
+end
+
+CM -> PX : start(host=127.0.0.1, port=fwd)
+PX -> VNC : TCP connect via tunnel
+
+alt No VNC server behind the tunnel
+  note over PX
+    connect succeeds instantly (tunnel),
+    but handshake gets no banner ->
+    single deadline fires
+  end note
+  PX --> CM : error "No response from VNC server"
+  CM -> CM : isVncUnavailable -> nonRetryable = true
+  CM -> VP : overlay + clear error
+  CM -> User : forward error if known,\nelse "tunnel up, vncserver likely stopped"
+  note right of CM : reconnect loop suppressed
+else VNC server answers
+  PX -> PX : VeNCrypt / DES handshake
+  PX --> VP : WebSocket endpoint
+  VP -> VNC : RFB stream (bidirectional)
+  CM -> User : Connected (encrypted)
+end
+@enduml
+
+
+'============================================================================
+' 3. SEQUENCE - SECURITY NEGOTIATION (ENCRYPTED PROXY BRIDGE)
+'============================================================================
+@startuml VncStudio_SecurityBridge
+title Security bridge - why a child-process proxy exists
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam sequenceArrowColor #44617B
+skinparam participant {
+  BackgroundColor #F4F8FC
+  BorderColor #4C78A8
+}
+
+participant "noVNC\n(webview)" as Viewer
+participant "proxyHost\n(WebSocket)" as Host
+participant "vncProxy\n+ rfbHandshake" as Proxy
+participant "Remote VNC\nserver" as Server
+
+Viewer -> Host : WebSocket connect (127.0.0.1)
+Host -> Proxy : new viewer stream
+
+Proxy -> Server : TCP connect
+Proxy -> Server : RFB version + security list
+alt VeNCrypt available
+  Proxy -> Server : choose VeNCrypt sub-type\n(X509 / TLS + Plain/VNC)
+  Proxy <-> Server : TLS handshake (OpenSSL)
+  note right of Proxy
+    Runs under system Node because
+    Electron BoringSSL lacks the
+    anonymous TLS ciphers needed.
+  end note
+else Classic VNC auth
+  Server -> Proxy : 16-byte challenge
+  Proxy -> Proxy : vncDesAuth(password)
+  Proxy -> Server : DES response
+end
+
+Server --> Proxy : auth OK
+Proxy -> Viewer : present security "None"\n(local loopback only)
+Proxy <-> Server : encrypted channel established
+Proxy -> Proxy : pipe(viewer <-> server)
+Viewer <-> Server : transparent RFB traffic
+@enduml
+
+
+'============================================================================
+' 4. STATE - VIEWER SESSION LIFECYCLE
+'============================================================================
+@startuml VncStudio_SessionState
+title Viewer session lifecycle
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam state {
+  BackgroundColor #F4F8FC
+  BorderColor #4C78A8
+}
+
+[*] --> Connecting : launch()
+Connecting --> Authenticating : TCP + RFB
+Authenticating --> Connected : handshake OK
+Authenticating --> Error : handshake timeout\n(no VNC server)
+
+Connecting --> Error : connect refused / timeout
+
+Connected --> Reconnecting : link lost (retryable)
+Reconnecting --> Connecting : backoff elapsed
+Reconnecting --> Error : attempts exhausted
+
+Connected --> Idle : idle timeout
+Error --> [*] : non-retryable\n(tunnel up, no server)
+Connected --> [*] : user disconnect
+Idle --> [*]
+
+note right of Error
+  SSH-tunneled "no server" errors are
+  marked nonRetryable, so the session
+  does not loop reconnect attempts.
+end note
+@enduml
