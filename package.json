@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "publisher": "agentic-console",
   "license": "MIT",
+  "icon": "media/icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/agentic-console/vnc-studio.git"

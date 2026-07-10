@@ -25,7 +25,7 @@ foreach ($js in @('extension.js', 'askpass.js', 'proxyHost.js')) {
 $mediaSrc = Join-Path $repo 'media'
 $mediaDst = Join-Path $stage 'media'
 New-Item -ItemType Directory -Force -Path $mediaDst | Out-Null
-foreach ($m in @('icon.svg', 'viewer.css', 'viewer.js')) {
+foreach ($m in @('icon.svg', 'icon.png', 'viewer.css', 'viewer.js')) {
   Copy-Item (Join-Path $mediaSrc $m) (Join-Path $mediaDst $m) -Force
 }
 
