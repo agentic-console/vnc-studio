@@ -415,13 +415,13 @@ async function runDoctor(): Promise<void> {
   const defaultPort = config.get<number>("defaultPort", 5900);
   const timeout = config.get<number>("connectTimeoutMs", 15000);
 
-  // Always report the Node runtime first; encrypted sessions depend on it.
+  // Report the system Node runtime; only anonymous VeNCrypt TLS depends on it.
   const node = await checkNodeRuntime(resolveNodePath());
   logger.info("\n" + node.report);
   if (!node.ok) {
     logger.show();
     vscode.window.showWarningMessage(
-      "Vnc Studio Doctor: a system Node.js runtime was not found. Encrypted sessions require Node on PATH or vncStudio.nodePath. See the Vnc Studio output."
+      "Vnc Studio Doctor: a system Node.js runtime with OpenSSL was not found. Plain, SSH-tunneled and X509 connections use VS Code's bundled runtime; only anonymous VeNCrypt TLS needs Node on PATH or vncStudio.nodePath. See the Vnc Studio output."
     );
   }
 

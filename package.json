@@ -315,7 +315,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Full path to a system Node.js executable used to run the VNC proxy. Leave empty to use 'node' from PATH. A system Node (OpenSSL) is required for encrypted VeNCrypt/anonymous-TLS sessions."
+          "description": "Full path to a system Node.js executable used to run the VNC proxy. Leave empty to use 'node' from PATH, and if none is found Vnc Studio falls back to VS Code's bundled runtime. A system Node (OpenSSL) is only required for anonymous VeNCrypt TLS sessions."
         },
         "vncStudio.showCtrlAltDel": {
           "type": "boolean",

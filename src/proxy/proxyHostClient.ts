@@ -8,9 +8,10 @@ import { logger } from "../log/logger";
 
 /**
  * Drives a standalone proxy host process and exposes the same event surface as
- * the in-process VncProxy. The host runs under the user's system Node so that
- * OpenSSL (and therefore anonymous VeNCrypt TLS) is available, which the VS Code
- * extension host's BoringSSL runtime cannot provide.
+ * the in-process VncProxy. The host prefers the user's system Node so that
+ * OpenSSL (and therefore anonymous VeNCrypt TLS) is available, and falls back
+ * to VS Code's bundled runtime when no system Node.js is installed so that
+ * plain, SSH-tunneled and X509 connections still work out of the box.
  */
 export class ProxyHostClient extends EventEmitter {
   private child: ChildProcessWithoutNullStreams | undefined;
@@ -20,21 +21,50 @@ export class ProxyHostClient extends EventEmitter {
   constructor(
     private readonly options: ProxySessionOptions,
     private readonly hostScriptPath: string,
-    private readonly nodePath: string
+    private readonly launchers: NodeLauncher[]
   ) {
     super();
   }
 
-  start(): Promise<ProxyEndpoint> {
+  /**
+   * Start the proxy host, trying each configured runtime in order. When a
+   * runtime executable cannot be found we fall through to the next candidate
+   * (system Node first, then VS Code's bundled runtime) so the extension works
+   * without a separate Node.js install for the common connection types.
+   */
+  async start(): Promise<ProxyEndpoint> {
+    const launchers = this.launchers.length > 0 ? this.launchers : resolveNodeLaunchers();
+    let lastError: Error | undefined;
+    for (let i = 0; i < launchers.length; i++) {
+      const launcher = launchers[i];
+      const isLast = i === launchers.length - 1;
+      try {
+        return await this.spawnWith(launcher);
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        if (!isLast && isExecutableNotFound(err)) {
+          logger.warn(
+            `Proxy host: ${launcher.label} not available, falling back to next runtime...`
+          );
+          continue;
+        }
+        throw lastError;
+      }
+    }
+    throw lastError ?? new Error("No Node.js runtime available for the proxy host");
+  }
+
+  private spawnWith(launcher: NodeLauncher): Promise<ProxyEndpoint> {
     return new Promise<ProxyEndpoint>((resolve, reject) => {
       let child: ChildProcessWithoutNullStreams;
       try {
-        child = spawn(this.nodePath, [this.hostScriptPath], {
+        child = spawn(launcher.command, [this.hostScriptPath], {
           stdio: ["pipe", "pipe", "pipe"],
           windowsHide: true,
+          env: launcher.env ? { ...process.env, ...launcher.env } : process.env,
         });
       } catch (err) {
-        reject(this.describeSpawnError(err));
+        reject(this.describeSpawnError(err, launcher));
         return;
       }
       this.child = child;
@@ -44,7 +74,7 @@ export class ProxyHostClient extends EventEmitter {
       child.on("error", (err) => {
         if (!settled) {
           settled = true;
-          reject(this.describeSpawnError(err));
+          reject(this.describeSpawnError(err, launcher));
         } else if (!this.closed) {
           logger.error("Proxy host process error", err);
           this.teardown("proxy host process error");
@@ -116,13 +146,15 @@ export class ProxyHostClient extends EventEmitter {
     });
   }
 
-  private describeSpawnError(err: unknown): Error {
+  private describeSpawnError(err: unknown, launcher: NodeLauncher): Error {
     const e = err as NodeJS.ErrnoException;
-    if (e && e.code === "ENOENT") {
-      return new Error(
-        `Could not launch Node.js at "${this.nodePath}". Install Node.js and ensure it is on PATH, ` +
-          `or set the "vncStudio.nodePath" setting to its full path.`
+    if (e && (e.code === "ENOENT" || e.code === "EACCES")) {
+      const tagged = new Error(
+        `Could not launch the proxy host via ${launcher.label} ("${launcher.command}"). ` +
+          `Install Node.js and ensure it is on PATH, or set the "vncStudio.nodePath" setting.`
       );
+      (tagged as NodeJS.ErrnoException).code = e.code;
+      return tagged;
     }
     return err instanceof Error ? err : new Error(String(err));
   }
@@ -171,7 +203,54 @@ export class ProxyHostClient extends EventEmitter {
   }
 }
 
-/** Resolve the Node.js executable to use for the proxy host. */
+/** A runtime candidate the proxy host can be launched with. */
+export interface NodeLauncher {
+  /** Executable to spawn (system node, a configured path, or VS Code itself). */
+  command: string;
+  /** Extra environment variables merged over process.env when spawning. */
+  env?: NodeJS.ProcessEnv;
+  /** Human-readable label for logs and error messages. */
+  label: string;
+}
+
+/**
+ * Resolve the ordered list of runtimes to try for the proxy host.
+ *
+ * Preference order:
+ *  1. An explicitly configured Node (vncStudio.nodePath), otherwise the "node"
+ *     on PATH. A real OpenSSL Node is required for anonymous VeNCrypt TLS, so
+ *     system Node is always tried first when present.
+ *  2. VS Code's own bundled runtime (Electron run as Node). This lets the
+ *     extension work with no separate Node.js install for plain VNC, VNC Auth,
+ *     SSH-tunneled and X509 TLS connections. Anonymous VeNCrypt still needs a
+ *     system Node because Electron's BoringSSL lacks anonymous ciphers.
+ */
+export function resolveNodeLaunchers(): NodeLauncher[] {
+  const launchers: NodeLauncher[] = [];
+  const configured = vscode.workspace.getConfiguration("vncStudio").get<string>("nodePath", "");
+  if (configured && configured.trim().length > 0) {
+    launchers.push({
+      command: configured.trim(),
+      label: "configured Node.js (vncStudio.nodePath)",
+    });
+  } else {
+    launchers.push({ command: "node", label: "system Node.js" });
+  }
+  launchers.push({
+    command: process.execPath,
+    env: { ELECTRON_RUN_AS_NODE: "1" },
+    label: "VS Code bundled runtime",
+  });
+  return launchers;
+}
+
+/** True when a spawn failure means the executable itself was not found. */
+function isExecutableNotFound(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  return code === "ENOENT" || code === "EACCES";
+}
+
+/** Resolve the Node.js executable to use for the proxy host (system Node). */
 export function resolveNodePath(): string {
   const configured = vscode.workspace.getConfiguration("vncStudio").get<string>("nodePath", "");
   return configured && configured.trim().length > 0 ? configured.trim() : "node";

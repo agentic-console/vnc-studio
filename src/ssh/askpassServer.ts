@@ -12,7 +12,9 @@ import * as net from "net";
 import { promises as fs } from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
+import { spawn } from "child_process";
 import { askpassCacheKey, hostFromPrompt } from "./passwordPolicy";
+import { resolveNodeLaunchers, type NodeLauncher } from "../proxy/proxyHostClient";
 
 /** Upper bound on a single askpass request line. A real request is a short JSON
  * object (token + prompt), so anything larger is treated as abuse. */
@@ -306,16 +308,35 @@ export class AskpassServer implements vscode.Disposable {
    */
   private async writeLauncher(): Promise<string> {
     const askpassJs = this.askpassScript.fsPath;
-    const nodePath = resolveNode();
+    const launcher = await resolveWorkingNode();
+    const useBundled = launcher.env?.ELECTRON_RUN_AS_NODE === "1";
 
     if (process.platform === "win32") {
       const file = path.join(this.storageDir.fsPath, "askpass.cmd");
-      const body = `@echo off\r\n"${nodePath}" "${askpassJs}" %*\r\n`;
+      const envLine = useBundled ? "set ELECTRON_RUN_AS_NODE=1\r\n" : "";
+      // The SSH prompt (ssh's argv, %*) is attacker-controlled for
+      // keyboard-interactive auth. Assigning it with the quoted `set "VAR=%*"`
+      // form makes cmd treat &, |, >, <, ^ as literal text, and passing it to
+      // node via the environment (not on the command line) prevents a hostile
+      // server from injecting commands through cmd re-parsing.
+      const body =
+        "@echo off\r\n" +
+        "setlocal DisableDelayedExpansion\r\n" +
+        envLine +
+        'set "ADVVNC_ASKPASS_PROMPT=%*"\r\n' +
+        `"${launcher.command}" "${askpassJs}"\r\n`;
       await fs.writeFile(file, body, "utf8");
       return file;
     }
     const file = path.join(this.storageDir.fsPath, "askpass.sh");
-    const body = `#!/bin/sh\nexec "${nodePath}" "${askpassJs}" "$@"\n`;
+    const envPrefix = useBundled ? "ELECTRON_RUN_AS_NODE=1 " : "";
+    // POSIX word-splitting already keeps "$@" intact, but forward the prompt via
+    // the environment for parity with the Windows launcher and the helper.
+    const body =
+      "#!/bin/sh\n" +
+      'ADVVNC_ASKPASS_PROMPT="$*"\n' +
+      "export ADVVNC_ASKPASS_PROMPT\n" +
+      `${envPrefix}exec "${launcher.command}" "${askpassJs}"\n`;
     await fs.writeFile(file, body, { encoding: "utf8", mode: 0o755 });
     await fs.chmod(file, 0o755).catch(() => undefined);
     return file;
@@ -333,8 +354,48 @@ export class AskpassServer implements vscode.Disposable {
   }
 }
 
-/** Resolve the Node executable used to run the askpass helper. */
-function resolveNode(): string {
-  const configured = vscode.workspace.getConfiguration("vncStudio").get<string>("nodePath", "");
-  return configured && configured.trim().length > 0 ? configured.trim() : "node";
+/**
+ * Resolve a runtime that can actually run the askpass helper. Prefers system
+ * Node (or vncStudio.nodePath) and falls back to VS Code's bundled runtime so
+ * the SSH askpass prompt works without a separate Node.js install.
+ */
+async function resolveWorkingNode(): Promise<NodeLauncher> {
+  const launchers = resolveNodeLaunchers();
+  for (const launcher of launchers) {
+    if (await canRun(launcher)) {
+      return launcher;
+    }
+  }
+  // Last resort: return the final candidate (bundled runtime), which is the
+  // most likely to exist even if the probe was inconclusive.
+  return launchers[launchers.length - 1];
+}
+
+/** Probe whether a runtime candidate can be spawned and exits cleanly. */
+function canRun(launcher: NodeLauncher): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    let child;
+    try {
+      child = spawn(launcher.command, ["-e", "process.exit(0)"], {
+        stdio: "ignore",
+        env: launcher.env ? { ...process.env, ...launcher.env } : process.env,
+        windowsHide: true,
+      });
+    } catch {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      child.kill();
+      resolve(false);
+    }, 3000);
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve(false);
+    });
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code === 0);
+    });
+  });
 }

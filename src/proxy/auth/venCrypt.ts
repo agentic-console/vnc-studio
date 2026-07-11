@@ -15,6 +15,13 @@ export interface VeNCryptOptions {
   verifyServerCert?: boolean;
 }
 
+/**
+ * Sentinel prefix on the error thrown when the current runtime cannot perform
+ * anonymous VeNCrypt TLS (BoringSSL / VS Code's bundled runtime). The extension
+ * host matches on this marker to offer a one-time "Install Node.js" prompt.
+ */
+export const ANON_TLS_UNSUPPORTED_MARKER = "[ANON_TLS_UNSUPPORTED]";
+
 export interface VeNCryptOutcome {
   subType: VeNCryptSubType;
   encrypted: boolean;
@@ -245,6 +252,21 @@ function upgradeToTls(
     // earlier, so they must be requested explicitly and the version capped at
     // 1.2 (TLS 1.3 has no anonymous suites). Certificate verification cannot
     // apply when the server presents no certificate.
+    //
+    // BoringSSL (VS Code's bundled runtime) lacks these anonymous suites
+    // entirely, so fail fast with a recognizable marker. The extension host
+    // detects the marker and offers to install a system Node.js (OpenSSL),
+    // which is the only runtime that can negotiate anonymous VeNCrypt TLS.
+    const opensslMajor = parseInt((process.versions.openssl ?? "0").split(".")[0] ?? "0", 10);
+    if (!(opensslMajor >= 1)) {
+      return Promise.reject(
+        new Error(
+          `${ANON_TLS_UNSUPPORTED_MARKER} This server uses anonymous VeNCrypt TLS, which requires a ` +
+            "system Node.js runtime with OpenSSL. VS Code's bundled runtime cannot negotiate " +
+            "anonymous TLS ciphers. Install Node.js (or set vncStudio.nodePath) and reconnect."
+        )
+      );
+    }
     tlsOptions.ciphers = "AECDH:ADH:@SECLEVEL=0";
     tlsOptions.maxVersion = "TLSv1.2";
     tlsOptions.rejectUnauthorized = false;

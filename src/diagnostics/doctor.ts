@@ -207,9 +207,10 @@ export interface NodeRuntimeReport {
 
 /**
  * Verify that a usable system Node.js runtime is available for the proxy child
- * process. The extension host (Electron / BoringSSL) cannot perform anonymous
- * TLS, so encrypted VeNCrypt sessions require a real OpenSSL Node on PATH (or
- * configured via vncStudio.nodePath). Returns a human-readable report.
+ * process. The extension falls back to VS Code's bundled runtime for plain,
+ * SSH-tunneled and X509 connections, so a system Node is only required for
+ * anonymous VeNCrypt TLS (Electron / BoringSSL cannot perform anonymous TLS).
+ * Returns a human-readable report.
  */
 export function checkNodeRuntime(nodePath: string): Promise<NodeRuntimeReport> {
   return new Promise<NodeRuntimeReport>((resolve) => {
@@ -229,8 +230,9 @@ export function checkNodeRuntime(nodePath: string): Promise<NodeRuntimeReport> {
       lines.push(`Node executable:  ${nodePath}`);
       lines.push(`Status:           NOT FOUND (${err instanceof Error ? err.message : String(err)})`);
       lines.push("");
-      lines.push("Encrypted sessions will fail. Install Node.js and ensure it is on PATH,");
-      lines.push("or set vncStudio.nodePath to the full path of node(.exe).");
+      lines.push("Plain, SSH-tunneled and X509 connections use VS Code's bundled runtime");
+      lines.push("automatically. Only anonymous VeNCrypt TLS needs a system Node.js on PATH");
+      lines.push("(or set vncStudio.nodePath to the full path of node(.exe)).");
       resolve({ ok: false, opensslSupportsAnonTls: false, report: lines.join("\n") });
       return;
     }
@@ -246,8 +248,9 @@ export function checkNodeRuntime(nodePath: string): Promise<NodeRuntimeReport> {
       lines.push(`Node executable:  ${nodePath}`);
       lines.push(`Status:           NOT FOUND (${err.message})`);
       lines.push("");
-      lines.push("Encrypted sessions will fail. Install Node.js and ensure it is on PATH,");
-      lines.push("or set vncStudio.nodePath to the full path of node(.exe).");
+      lines.push("Plain, SSH-tunneled and X509 connections use VS Code's bundled runtime");
+      lines.push("automatically. Only anonymous VeNCrypt TLS needs a system Node.js on PATH");
+      lines.push("(or set vncStudio.nodePath to the full path of node(.exe)).");
       resolve({ ok: false, opensslSupportsAnonTls: false, report: lines.join("\n") });
     });
     child.on("close", () => {
@@ -280,7 +283,8 @@ export function checkNodeRuntime(nodePath: string): Promise<NodeRuntimeReport> {
       if (!anonTls) {
         lines.push("");
         lines.push("This runtime cannot perform anonymous/self-signed TLS handshakes.");
-        lines.push("Encrypted VeNCrypt sessions may fail. Use a standard Node.js build.");
+        lines.push("Anonymous VeNCrypt sessions need a standard OpenSSL Node.js build; other");
+        lines.push("connection types work with the bundled runtime.");
       }
       resolve({ ok: anonTls, version, opensslSupportsAnonTls: anonTls, report: lines.join("\n") });
     });

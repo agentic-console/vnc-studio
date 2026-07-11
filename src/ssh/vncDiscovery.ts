@@ -20,17 +20,17 @@ export interface RemoteDisplay {
 }
 
 /** Marker before the remote hostname line of the discovery output. */
-export const HOST_MARKER = "---ADVVNC-HOST---";
+export const HOST_MARKER = "---VNCSTUDIO-HOST---";
 /** Marker before the OS identification line of the discovery output. */
-export const OS_MARKER = "---ADVVNC-OS---";
+export const OS_MARKER = "---VNCSTUDIO-OS---";
 /** Marker before the VNC session-list section of the discovery output. */
-export const LIST_MARKER = "---ADVVNC-LIST---";
+export const LIST_MARKER = "---VNCSTUDIO-LIST---";
 /** Marker before the per-display pid-file section of the discovery output. */
-export const PIDFILE_MARKER = "---ADVVNC-PIDFILES---";
+export const PIDFILE_MARKER = "---VNCSTUDIO-PIDFILES---";
 /** Marker before the remote hostname line of the create-display output. */
-export const CREATE_HOST_MARKER = "---ADVVNC-CREATE-HOST---";
+export const CREATE_HOST_MARKER = "---VNCSTUDIO-CREATE-HOST---";
 /** Marker before the result line of the create-display output. */
-export const CREATE_RESULT_MARKER = "---ADVVNC-CREATE-RESULT---";
+export const CREATE_RESULT_MARKER = "---VNCSTUDIO-CREATE-RESULT---";
 /**
  * The shell command run on the remote host. It is deliberately narrow for
  * privacy: it reports only this host's identity, OS and its own VNC displays. It
@@ -246,7 +246,14 @@ export async function discoverDisplays(
     // once before surfacing the error, but only for that transient class so a
     // real auth/DNS failure still fails fast. Authentication errors are never
     // retried (a wrong password must not be replayed).
-    if (isTransientHandshakeError(err)) {
+    //
+    // Skip this retry when the host has a ProxyJump chain and we are still on
+    // the key-only (BatchMode) probe: a password-based jump host cannot
+    // authenticate unattended, so the probe will stall for the full connect
+    // timeout again. The caller falls straight through to the askpass password
+    // path instead, which is both faster and the only one that can succeed.
+    const willFallBackToPassword = !settings.askpassEnv && !!entry.proxyJump;
+    if (isTransientHandshakeError(err) && !willFallBackToPassword) {
       onLog?.("  Handshake did not complete in time; retrying once...");
       return discoverDisplaysOnce(entry, settings, onLog);
     }

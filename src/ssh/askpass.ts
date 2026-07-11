@@ -19,7 +19,13 @@ function main(): void {
   const endpoint = process.env.ADVVNC_ASKPASS_ENDPOINT;
   const token = process.env.ADVVNC_ASKPASS_TOKEN;
   const flow = process.env.ADVVNC_ASKPASS_FLOW;
-  const prompt = process.argv.slice(2).join(" ").trim();
+  // The prompt text comes from the SSH server and is untrusted. The launcher
+  // passes it through the ADVVNC_ASKPASS_PROMPT environment variable rather than
+  // on the command line, so a hostile server cannot smuggle shell metacharacters
+  // through a Windows .cmd wrapper's argument expansion. Fall back to argv for
+  // any older launcher that still forwards the prompt as arguments.
+  const promptFromEnv = process.env.ADVVNC_ASKPASS_PROMPT;
+  const prompt = (promptFromEnv ?? process.argv.slice(2).join(" ")).trim();
 
   if (!endpoint || !token) {
     fail("not configured (missing endpoint/token).");

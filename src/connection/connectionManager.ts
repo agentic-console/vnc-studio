@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
-import { ProxyHostClient, resolveNodePath } from "../proxy/proxyHostClient";
+import { ProxyHostClient, resolveNodeLaunchers } from "../proxy/proxyHostClient";
 import { ProxyEvent, ProxySessionOptions } from "../proxy/types";
+import { ANON_TLS_UNSUPPORTED_MARKER } from "../proxy/auth/venCrypt";
 import { ViewerInfo, ViewerMessage, ViewerPanel } from "../viewer/viewerPanel";
 import { ConnectionProfile, ProfileStore } from "./profileStore";
 import { SshForward, SshHostEntry, primaryForward } from "../ssh/sshConfig";
@@ -11,6 +12,19 @@ import { AskpassServer } from "../ssh/askpassServer";
 import { SshSecretStore } from "../ssh/sshSecretStore";
 import { SshConnectStatus } from "../ssh/sshStatus";
 import { logger } from "../log/logger";
+
+/**
+ * Append a line of raw remote SSH/discovery output to the channel, hiding the
+ * internal protocol delimiter markers (e.g. "---VNCSTUDIO-HOST---") so the log
+ * stays clean and readable. The surrounding data lines (hostname, OS, session
+ * list) are still shown.
+ */
+function appendRemoteOutput(channel: vscode.OutputChannel, line: string): void {
+  if (/^---.+---$/.test(line.trim())) {
+    return;
+  }
+  channel.appendLine(`  ${line}`);
+}
 
 export interface ConnectionInput {
   host: string;
@@ -406,23 +420,66 @@ export class ConnectionManager {
     // only offer to save one the user typed for the first time.
     const hadStoredSshPassword = await this.sshSecrets.hasHostPassword(entry.alias);
 
-    const runDiscovery = (askpassEnv?: NodeJS.ProcessEnv): Thenable<DiscoveryResult> =>
+    // Always try key/agent authentication first, then fall back to a password.
+    // When a password fallback is available (interactive prompts are on, or a
+    // password is already stored) we cap the key-only probe: a key/agent auth
+    // that works completes within a few seconds even across a multi-hop
+    // ProxyJump, so if it has not succeeded by the cap it will not here - fall
+    // through to the password path rather than waiting out the full connect
+    // timeout. With no password fallback, keys get the full timeout since there
+    // is nothing else to try.
+    const hasPasswordFallback = interactiveAuth || hadStoredSshPassword;
+    const keyProbeTimeoutMs = hasPasswordFallback
+      ? Math.min(settings.timeoutMs, 15000)
+      : settings.timeoutMs;
+
+    // A ProxyJump host whose bastion authenticates by password can never
+    // complete the key-only (BatchMode) probe - it always stalls until the
+    // connect timeout, then we fall back to the password path. Once we have
+    // actually seen that happen for a host we remember it, so the NEXT connect
+    // skips that guaranteed-to-stall probe and asks for the password straight
+    // away (this is what makes a repeat connect fast). The flag is self-healing:
+    // it is cleared the moment keys succeed, and also cleared if the password
+    // path itself fails, so a changed setup always gets a fresh key attempt.
+    const needsPwKey = `vncStudio.sshNeedsPassword.${entry.alias}`;
+    const skipKeyProbe =
+      !!entry.proxyJump &&
+      hasPasswordFallback &&
+      this.context.globalState.get<boolean>(needsPwKey) === true;
+
+    const runDiscovery = (askpassEnv?: NodeJS.ProcessEnv, timeoutMs?: number): Thenable<DiscoveryResult> =>
       vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
           title: `Finding VNC display on ${entry.alias}...`,
         },
-        () => discoverDisplays(entry, { ...settings, askpassEnv }, (line) => channel.appendLine(`  ${line}`))
+        () =>
+          discoverDisplays(
+            entry,
+            { ...settings, askpassEnv, timeoutMs: timeoutMs ?? settings.timeoutMs },
+            (line) => appendRemoteOutput(channel, line)
+          )
       );
 
     let succeeded = false;
     try {
       let result: DiscoveryResult;
       try {
-        // Attempt 1: key/agent only (BatchMode=yes). This is the path proven to
-        // work end-to-end for the multi-hop ProxyJump hosts, and it never starts
-        // the askpass bridge, so the persistent tunnel stays a plain ssh command.
-        result = await runDiscovery(undefined);
+        // Attempt 1: key/agent only (BatchMode=yes). This never starts the
+        // askpass bridge, so when keys work the persistent tunnel stays a plain
+        // ssh command. When we already know this host needs a password we skip
+        // this probe (it would only stall) and go straight to the password path
+        // via the shared catch below.
+        if (skipKeyProbe) {
+          channel.appendLine("  Requesting your SSH password.");
+          throw new SshTunnelError("Password required for this host.", "handshake");
+        }
+        result = await runDiscovery(undefined, keyProbeTimeoutMs);
+        // Keys worked: drop any stale "needs password" hint so we do not skip
+        // the fast key path on the next connect.
+        if (this.context.globalState.get<boolean>(needsPwKey)) {
+          void this.context.globalState.update(needsPwKey, undefined);
+        }
       } catch (err) {
         const kind = err instanceof SshTunnelError ? err.kind : undefined;
         const message = err instanceof Error ? err.message : String(err);
@@ -442,9 +499,9 @@ export class ConnectionManager {
           vscode.window.showErrorMessage(`Vnc Studio: ${message}`);
           return;
         }
-        if (kind === "handshake") {
+        if (kind === "handshake" && !skipKeyProbe) {
           channel.appendLine(
-            "  Handshake stalled under BatchMode; a jump host likely needs a password. Retrying with the askpass bridge."
+            "  Key-based sign-in did not complete; a jump host may require a password. Requesting credentials."
           );
         }
 
@@ -462,18 +519,32 @@ export class ConnectionManager {
 
         // Attempt 2: password via the askpass bridge (shown as an input box) and
         // reused for the tunnel.
-        channel.appendLine("  Key/agent authentication did not succeed; asking for an SSH password.");
+        if (!skipKeyProbe) {
+          channel.appendLine("  Requesting your SSH password.");
+        }
         const askpassHandle = this.askpass.beginFlow(entry.alias, autoAcceptHostKey);
         this.tunnel.setAskpassEnv(entry.alias, askpassHandle.env);
         usedAskpass = true;
         discoveryAskpassEnv = askpassHandle.env;
         try {
           result = await runDiscovery(askpassHandle.env);
+          // Remember that this host needs the password path so the next connect
+          // skips the guaranteed-to-stall key probe and is fast.
+          if (entry.proxyJump) {
+            void this.context.globalState.update(needsPwKey, true);
+          }
         } catch (err2) {
           const kind2 = err2 instanceof SshTunnelError ? err2.kind : undefined;
           const message2 = err2 instanceof Error ? err2.message : String(err2);
           channel.appendLine(`  ERROR: ${message2}`);
           logger.error(`Display discovery (password) failed: ${message2}`);
+          // The password path did not get us in. Clear any learned "needs
+          // password" hint so the next connect starts fresh with a key probe -
+          // this prevents a host from being locked onto a failing password path
+          // if its setup changes (e.g. keys are fixed, or a wrong IP is fixed).
+          if (this.context.globalState.get<boolean>(needsPwKey)) {
+            void this.context.globalState.update(needsPwKey, undefined);
+          }
           // The askpass bridge could not authenticate (e.g. this platform's ssh
           // ignores SSH_ASKPASS) or a password jump host still would not let us
           // through. Fall back to a real interactive terminal so the user can
@@ -591,6 +662,39 @@ export class ConnectionManager {
       `'${hostKey}' runs ${osId.toUpperCase()} ${version}. VS Code Remote-SSH does not support this version, ` +
         `but Vnc Studio connects over SSH and VNC, so this session works normally.`
     );
+  }
+
+  /**
+   * When a session fails specifically because the runtime cannot perform
+   * anonymous VeNCrypt TLS (BoringSSL / VS Code's bundled runtime), show a
+   * friendly, actionable prompt offering to install Node.js. Returns true when
+   * the message was that specific case (so the caller suppresses the raw
+   * error). The prompt is dismissible for the rest of the session so it never
+   * nags: a user who cannot install Node still sees the underlying error text
+   * in the Vnc Studio output.
+   */
+  private maybePromptInstallNode(message: string): boolean {
+    if (!message.includes(ANON_TLS_UNSUPPORTED_MARKER)) {
+      return false;
+    }
+    const clean = message.replace(ANON_TLS_UNSUPPORTED_MARKER, "").trim();
+    const suppressKey = "vncStudio.anonTlsNodePrompt.dismissed";
+    if (this.context.globalState.get<boolean>(suppressKey)) {
+      logger.warn(`Anonymous VeNCrypt TLS needs system Node.js: ${clean}`);
+      return true;
+    }
+    const install = "Install Node.js";
+    const dontShow = "Don't show again";
+    void vscode.window
+      .showWarningMessage(`Vnc Studio: ${clean}`, install, dontShow)
+      .then((choice) => {
+        if (choice === install) {
+          void vscode.env.openExternal(vscode.Uri.parse("https://nodejs.org/en/download"));
+        } else if (choice === dontShow) {
+          void this.context.globalState.update(suppressKey, true);
+        }
+      });
+    return true;
   }
 
   /**
@@ -772,7 +876,7 @@ export class ConnectionManager {
               entry,
               { ...settings, askpassEnv },
               display,
-              (line) => channel.appendLine(`  ${line}`)
+              (line) => appendRemoteOutput(channel, line)
             )
         );
       } catch (err) {
@@ -952,7 +1056,7 @@ export class ConnectionManager {
 
   private createProxy(options: ProxySessionOptions): ProxyHostClient {
     const scriptPath = vscode.Uri.joinPath(this.context.extensionUri, "dist", "proxyHost.js").fsPath;
-    return new ProxyHostClient(options, scriptPath, resolveNodePath());
+    return new ProxyHostClient(options, scriptPath, resolveNodeLaunchers());
   }
 
   private async startSession(
@@ -1020,7 +1124,9 @@ export class ConnectionManager {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       logger.error(`Failed to start proxy: ${message}`);
-      vscode.window.showErrorMessage(`Vnc Studio: failed to start session - ${message}`);
+      if (!this.maybePromptInstallNode(message)) {
+        vscode.window.showErrorMessage(`Vnc Studio: failed to start session - ${message}`);
+      }
       this.cleanupSession(session);
     }
   }
@@ -1100,7 +1206,10 @@ export class ConnectionManager {
       }
       case "error":
         this.setSessionStatus(session, "error", event.message ?? "Error");
-        if (event.message && this.isVncUnavailable(session, event.message)) {
+        if (event.message && this.maybePromptInstallNode(event.message)) {
+          // Handled by the dedicated Node.js prompt; do not also show a raw error.
+          session.nonRetryable = true;
+        } else if (event.message && this.isVncUnavailable(session, event.message)) {
           // The tunnel/connection is fine but no VNC server answered. Retrying
           // will not help, so surface a single clear message and stop looping.
           session.nonRetryable = true;
