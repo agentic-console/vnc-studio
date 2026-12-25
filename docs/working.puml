@@ -1,0 +1,282 @@
+'============================================================================
+'  Vnc Studio - How It Works (Flow + Tech Stack)
+'
+'  This file explains, end to end, WHAT the tool is, WHICH technologies each
+'  layer uses, and HOW a click in VS Code becomes a live, encrypted remote
+'  desktop. It is written for a reader who has never seen the code.
+'
+'  Each @startuml ... @enduml block renders as its own image:
+'    1. Tech-stack map        - the layers and what each is built with
+'    2. Big-picture flow       - the six stages from click to live desktop
+'    3. End-to-end sequence    - the detailed request/response walk-through
+'    4. Why a separate proxy   - the security bridge explained
+'
+'  Render with the PlantUML extension (Alt+D to preview) or at plantuml.com.
+'============================================================================
+
+
+'============================================================================
+' 1. TECH-STACK MAP - what each layer is built with, and why
+'============================================================================
+@startuml Working_TechStack
+title Vnc Studio - Technology Stack (what each layer is made of)
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam rectangle {
+  BackgroundColor #FDFDFD
+  BorderColor #1971C2
+}
+skinparam package {
+  BackgroundColor #F4F8FC
+  BorderColor #1971C2
+}
+skinparam ArrowColor #44617B
+
+actor "User" as user
+
+package "1. Editor / UI layer" as uiLayer {
+  rectangle "VS Code Extension host\n[TypeScript, VS Code API ^1.90]\nSidebar, host editor, commands,\nstatus bar" as ui
+  rectangle "Webview viewer\n[HTML/CSS/JS, sandboxed, CSP]\ntoolbar, clipboard, screenshots" as web
+  rectangle "noVNC RFB client\n[@novnc/novnc]\ndraws the remote screen" as novnc
+}
+
+package "2. Orchestration layer" as orchLayer {
+  rectangle "ConnectionManager\n[TypeScript]\nsession lifecycle, auth ladder,\nreconnect, error decoration" as cm
+  rectangle "ProfileStore / Validation\n[TypeScript]\nprofiles, history, input checks" as store
+}
+
+package "3. Transport layer" as transportLayer {
+  rectangle "TunnelManager\n[drives system OpenSSH]\nspawns 'ssh -N -L', port retry,\nforward probe" as tunnel
+  rectangle "AskpassServer\n[loopback socket + token]\nanswers SSH password prompts\nvia VS Code UI" as askpass
+}
+
+package "4. Security / proxy layer\n(separate child process)" as secLayer {
+  rectangle "proxyHost\n[Node.js + ws]\nlocal WebSocket server" as phost
+  rectangle "vncProxy + handshake\n[Node.js + OpenSSL]\nVeNCrypt / TLS / DES auth" as vproxy
+}
+
+package "5. Platform / secrets" as platLayer {
+  rectangle "System OpenSSH\n[your keys, agent, known_hosts,\nProxyJump]" as ssh
+  rectangle "SecretStorage\n[DPAPI / Keychain / Secret Service]\npasswords, never on disk" as secrets
+  rectangle "System Node.js\n[real OpenSSL ciphers]" as node
+}
+
+cloud "Remote Linux host\n[vncserver / tigervncserver]" as remote
+
+user --> ui
+ui --> cm
+ui --> web
+web --> novnc
+cm --> store
+cm --> tunnel
+cm --> askpass
+cm --> phost : starts child
+phost --> vproxy
+tunnel --> ssh
+askpass --> secrets
+store --> secrets
+vproxy --> node : runs under
+novnc <--> phost : WebSocket (127.0.0.1)
+ssh ..> remote : tunnel
+vproxy ..> remote : RFB over tunnel
+
+legend right
+  Design idea in one line:
+  the UI stays simple, real
+  SSH is delegated to your
+  own OpenSSH client, and
+  all encryption runs in a
+  Node/OpenSSL child so the
+  browser layer never touches
+  credentials.
+endlegend
+@enduml
+
+
+'============================================================================
+' 2. BIG-PICTURE FLOW - the six stages from click to live desktop
+'============================================================================
+@startuml Working_BigPicture
+title How a connection works - six stages
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam state {
+  BackgroundColor #F4F8FC
+  BorderColor #1971C2
+}
+
+[*] --> Choose
+
+state "1. Choose" as Choose
+Choose : User clicks a host in the sidebar
+Choose : (saved profile or SSH Connect entry)
+
+state "2. Tunnel" as Tunnel
+Tunnel : System OpenSSH opens the path,
+Tunnel : hopping through every jump/bastion,
+Tunnel : and binds the VNC port to 127.0.0.1
+
+state "3. Discover" as Discover
+Discover : Vnc Studio lists the running VNC
+Discover : displays on the remote and picks one
+Discover : (or offers to create a new display)
+
+state "4. Authenticate" as Auth
+Auth : Keys/agent first; stored password next;
+Auth : prompt once if nothing is saved;
+Auth : terminal fallback for 2FA
+
+state "5. Secure bridge" as Bridge
+Bridge : Node/OpenSSL proxy negotiates
+Bridge : VeNCrypt/TLS (or classic VNC auth)
+Bridge : and pipes RFB over a local WebSocket
+
+state "6. View" as View
+View : Desktop opens in a VS Code tab;
+View : toolbar gives scaling, clipboard,
+View : screenshots, Ctrl+Alt+Del
+
+Choose --> Tunnel
+Tunnel --> Discover
+Discover --> Auth
+Auth --> Bridge
+Bridge --> View
+View --> [*] : disconnect (tunnel + proxy torn down)
+
+note right of Tunnel
+  Vnc Studio never re-implements SSH.
+  Whatever works with 'ssh <host>' on
+  the command line works here too.
+end note
+
+note right of Bridge
+  The proxy is a SEPARATE process on
+  purpose - see diagram 4 for why.
+end note
+@enduml
+
+
+'============================================================================
+' 3. END-TO-END SEQUENCE - the detailed walk-through
+'============================================================================
+@startuml Working_Sequence
+title End-to-end - one click to a live desktop
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam sequenceArrowColor #44617B
+skinparam participant {
+  BackgroundColor #F4F8FC
+  BorderColor #1971C2
+}
+
+actor User
+participant "Sidebar\n(webview)" as UI
+participant "ConnectionManager" as CM
+participant "TunnelManager\n+ system ssh" as TM
+participant "Askpass /\nSecretStorage" as AP
+participant "vncDiscovery" as DISC
+participant "Proxy child\n(Node/OpenSSL)" as PX
+participant "Viewer\n(noVNC)" as VP
+participant "Remote VNC" as VNC
+
+User -> UI : click a host
+UI -> CM : connect(entry)
+
+== 1. Open the tunnel (system OpenSSH) ==
+CM -> TM : ensureTunnel(entry)
+TM -> TM : spawn "ssh -N -T -F config <alias>"\n(ProxyJump hops in order)
+alt key / agent works
+  TM -> TM : authenticated silently
+else key rejected -> password needed
+  TM -> AP : look up stored password\n(or prompt once via UI)
+  AP --> TM : answer prompt over loopback bridge
+end
+TM -> TM : bind 127.0.0.1:<fwd>  +  probe VNC banner
+TM --> CM : forward ready (verified)
+
+== 2. Discover the display ==
+CM -> DISC : list VNC displays on remote
+DISC -> VNC : query sessions (over the tunnel)
+VNC --> DISC : display(s) + host info
+alt none running
+  CM -> User : offer to create a new display
+end
+DISC --> CM : chosen display + port
+
+== 3. Secure bridge + handshake ==
+CM -> PX : start(host=127.0.0.1, port=fwd)
+PX -> VNC : TCP connect via tunnel
+alt VeNCrypt offered
+  PX <-> VNC : TLS handshake (OpenSSL)
+else classic VNC auth
+  VNC -> PX : challenge
+  PX -> VNC : DES response (password)
+end
+VNC --> PX : auth OK, encrypted channel up
+
+== 4. Render in VS Code ==
+PX -> VP : local WebSocket endpoint
+VP -> VNC : RFB stream (through proxy + tunnel)
+CM -> User : Connected - desktop opens in a tab
+
+note over PX,VNC
+  Single deadline covers TCP connect AND
+  handshake, so a tunnel that opens but has
+  no server behind it fails fast with an
+  accurate message instead of hanging.
+end note
+@enduml
+
+
+'============================================================================
+' 4. WHY A SEPARATE PROXY - the security bridge explained
+'============================================================================
+@startuml Working_WhyProxy
+title Why the encryption runs in a separate process
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam sequenceArrowColor #44617B
+skinparam participant {
+  BackgroundColor #F4F8FC
+  BorderColor #1971C2
+}
+
+participant "noVNC\n(webview, sandboxed)" as Viewer
+participant "proxyHost\n(WebSocket, 127.0.0.1)" as Host
+participant "vncProxy\n(Node + OpenSSL)" as Proxy
+participant "Remote VNC\nserver" as Server
+
+Viewer -> Host : WebSocket connect (loopback only)
+Host -> Proxy : new viewer stream
+Proxy -> Server : TCP connect + RFB security list
+
+alt VeNCrypt / TLS
+  Proxy <-> Server : TLS handshake
+  note right of Proxy
+    Runs under SYSTEM Node.js because
+    Electron's bundled TLS lacks the
+    anonymous ciphers VeNCrypt needs.
+    This is the core reason the proxy
+    is its own process.
+  end note
+else classic VNC (DES)
+  Server -> Proxy : 16-byte challenge
+  Proxy -> Server : DES response
+end
+
+Server --> Proxy : authenticated, channel encrypted
+Proxy -> Viewer : presents security "None"\n(safe: loopback only)
+Proxy <-> Server : encrypted pipe (viewer <-> server)
+
+note over Viewer, Server
+  Credentials and TLS never enter the
+  browser/webview layer. The webview only
+  ever talks plaintext RFB to 127.0.0.1;
+  the real encryption lives in the trusted
+  Node process on the host.
+end note
+@enduml

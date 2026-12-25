@@ -1,0 +1,13 @@
+{
+  "name": "vnc-studio-spike-fullscreen",
+  "publisher": "spike",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "*"
+  ]
+}
