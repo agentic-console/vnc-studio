@@ -1,29 +1,58 @@
 name: Publish
 
-# Run by hand from the Actions tab. Uses Marketplace Trusted Publishing (OIDC), so
-# no token is stored. Create the policy first: marketplace.visualstudio.com/manage
-# > publisher > Trusted Publishing, with this repository and workflow file name.
+# Runs when a version tag (for example v1.0.1) is pushed, or by hand from the Actions tab.
+# Uses Marketplace Trusted Publishing (OIDC), so no token is stored. One-time setup:
+# marketplace.visualstudio.com/manage > publisher > Trusted Publishing > Create, with
+# repository owner agentic-console, repository vnc-studio, workflow publish.yml, no environment.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      id-token: write
+      contents: write # create the GitHub Release
+      id-token: write # Marketplace Trusted Publishing
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Tag matches package.json and the changelog
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+            exit 1
+          fi
+          if ! grep -q "^## $version " CHANGELOG.md; then
+            echo "CHANGELOG.md has no entry for $version" >&2
+            exit 1
+          fi
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:unit
       - run: npm audit --omit=dev
-      - run: npx vsce publish --oidc --no-dependencies
+      - run: npm run vsix
+      - run: npx vsce publish --oidc --no-dependencies --packagePath *.vsix
+      - name: GitHub Release with the VSIX
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum *.vsix > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" *.vsix SHA256SUMS.txt \
+            --title "VNC Studio ${GITHUB_REF_NAME#v}" \
+            --notes "Changes: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md"

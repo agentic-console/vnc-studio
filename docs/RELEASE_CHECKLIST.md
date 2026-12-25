@@ -197,9 +197,24 @@ window by hand, which ends the session cleanly.
    token is needed for an upload. Verification usually takes a few minutes.
 6. Open the listing, check the page and the images, then install from the Marketplace on another machine.
 7. Tag `v1.0.0` and create a GitHub Release with the VSIX attached.
-8. For later releases, create a Trusted Publishing policy on the manage page (repository
-   `agentic-console/vnc-studio`, workflow `publish.yml`) and run the **Publish** workflow. Marketplace personal
-   access tokens are retired on 2027-01-27, so do not build a process around them.
+
+## Later releases (automatic)
+
+One-time setup: on the manage page open **Trusted Publishing > Create** and enter repository owner
+`agentic-console`, repository `vnc-studio`, workflow `publish.yml`, and leave the environment empty. No token is
+stored anywhere. Marketplace personal access tokens are retired on 2027-01-27, so do not build a process around
+them.
+
+For each release:
+
+1. Change `version` in `package.json` and add a `## x.y.z - date` entry to `CHANGELOG.md`.
+2. Commit and push to `main`, and wait for the **CI** workflow to pass.
+3. Push a tag that matches the version, for example `git tag v1.0.1` then `git push origin v1.0.1`.
+
+The **Publish** workflow then checks that the tag matches `package.json` and the changelog, runs lint, the type
+check, the unit tests and the audit, publishes to the Marketplace, and creates the GitHub Release with the VSIX
+and its SHA-256. It has not run yet: version 1.0.0 was uploaded by hand, so the first real run is the next
+version.
 
 Extension names are reserved permanently. If you ever remove the extension, the name `vnc-studio` cannot be
 reused, so unpublish rather than remove.
