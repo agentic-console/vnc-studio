@@ -3,6 +3,8 @@
 Status on 2026-12-25. **Done** means it was checked and the evidence is in the right-hand column.
 **Open** means it still has to be done; items marked **blocks publish** must be closed first.
 
+Published on 2026-12-25: https://marketplace.visualstudio.com/items?itemName=agentic-console.vnc-studio
+
 Checked on: Windows 11, VS Code 1.146.0 and 1.100.0, Node 24, one display (1920x1200 at 125 percent).
 Not available for checking: macOS, Linux, a second display, a real VNC or SSH server.
 
@@ -42,7 +44,7 @@ npm run vsix; npx vsce ls --no-dependencies
 | 14 | Size recorded | Done | 155,389 bytes. |
 | 15 | Production bundle is minified, no source maps | Done | `esbuild.js --production`. |
 | 16 | Packaging always rebuilds | Done | `vscode:prepublish` runs the production build. |
-| 17 | A clean clone builds | Open | `.github/workflows/ci.yml` does this on three operating systems; it has not run yet. |
+| 17 | A clean clone builds | Done | `.github/workflows/ci.yml` passed on Linux, Windows and macOS for the published commit (run 51759332771, 2026-12-25). |
 | 18 | Lockfile committed | Done | `package-lock.json` is tracked. |
 | 19 | VSIX installs into a clean profile | Done | `code --install-extension` into a temporary extensions folder reported `agentic-console.vnc-studio@1.0.0`. |
 | 20 | Activates without errors | Done | End-to-end run: activation succeeded and all 32 contributed commands were registered. |
@@ -172,15 +174,15 @@ window by hand, which ends the session cleanly.
 | # | Item | Status | Evidence or next step |
 | --- | --- | --- | --- |
 | 91 | Packaged README uses absolute https image links | Done | vsce rewrote them to `https://github.com/agentic-console/vnc-studio/raw/HEAD/assets/marketplace/...`. |
-| 92 | Those links load, and none is an SVG | Open, blocks publish | They load only once the repository is public and `assets/` is pushed to the default branch. |
+| 92 | Those links load, and none is an SVG | Done | All three load without signing in as PNG, PNG and GIF (2026-12-25), and so do the other README links. |
 | 93 | Images are small | Done | Hero 301 KB, full screen 248 KB, GIF 256 KB. |
 | 94 | Every README claim is backed by a closed item | Open | Pending: full screen on macOS and Linux (71), display move (75), cloud host examples (untested, and the README says so). |
 | 95 | Changelog entry dated | Done | 1.0.0 - 2026-12-25. Change the date if you publish later. |
 | 96 | Works from a Remote-SSH or WSL window | Open | `extensionKind` is now `ui`; connect once from such a window. |
 | 97 | Tested on the oldest and newest supported VS Code | Done on Windows | The end-to-end run passes on 1.100.0 and on 1.146.0. |
-| 98 | Tested on Windows, macOS and Linux | Partly | Windows only. |
+| 98 | Tested on Windows, macOS and Linux | Partly | Build, lint, type check and unit tests pass on all three in CI. Running the extension was tested on Windows only. |
 | 99 | Tag and GitHub Release | Open | Tag `v1.0.0`; attach the VSIX and its SHA-256. |
-| 100 | Install from the Marketplace on a clean machine | Open | After publishing. |
+| 100 | Install from the Marketplace on a clean machine | Partly | The listing is public and validated, and the published VSIX is byte-identical to the one built from the published commit (SHA-256 `1CE8401C4B4EEFC3CC071E7988DCBFCAA61CD4ED7F595F7C5A344D1EA13552C5`). It installs from the Marketplace into a clean extensions folder on the build machine. A second machine is still open. |
 
 ## Publishing for the first time
 
