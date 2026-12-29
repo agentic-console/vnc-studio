@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VNC Studio - Your remote desktop, inside VS Code</title>
+  <meta name="description" content="VNC Studio puts a full remote desktop in a VS Code tab. One-click VNC over SSH, jump hosts, true full screen, and passwords kept in your OS keychain. Free and open source." />
+  <meta name="theme-color" content="#0c111d" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="VNC Studio - Your remote desktop, inside VS Code" />
+  <meta property="og:description" content="A full remote desktop in an editor tab. One-click VNC over SSH. Free and open source." />
+  <meta property="og:url" content="https://agentic-console.github.io/vnc-studio/" />
+  <meta property="og:image" content="https://agentic-console.github.io/vnc-studio/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <script>
+    // Decide before first paint whether this device gets the pinned 3D story.
+    (function () {
+      var n = navigator, c = n.connection;
+      var ok = !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        !(c && c.saveData) &&
+        !(n.deviceMemory && n.deviceMemory <= 2) &&
+        !(n.hardwareConcurrency && n.hardwareConcurrency <= 2) &&
+        "WebGL2RenderingContext" in window &&
+        window.CSS && CSS.supports("height", "100svh");
+      if (ok) document.documentElement.classList.add("is-3d");
+    })();
+  </script>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <a class="skip" href="#install">Skip to install</a>
+
+  <header class="top">
+    <a class="brand" href="#top" aria-label="VNC Studio, back to top">
+      <svg viewBox="0 0 256 256" width="30" height="30" aria-hidden="true">
+        <rect width="256" height="256" rx="58" fill="#111827" />
+        <path d="M112 76 H196 a14 14 0 0 1 14 14 V158.5 a14 14 0 0 1 -14 14 H60 a14 14 0 0 1 -14 -14 V116" stroke="#fff" stroke-width="12.5" stroke-linecap="round" fill="none" />
+        <rect x="55.5" y="44.5" width="21" height="65" rx="6" fill="#fff" />
+        <rect x="33.5" y="66.5" width="65" height="21" rx="6" fill="#fff" />
+        <path d="M110 189 H146 L152 199 H104 Z" fill="#fff" />
+        <rect x="82" y="198.5" width="92" height="12.5" rx="6.25" fill="#fff" />
+      </svg>
+      <span>VNC Studio</span>
+    </a>
+    <nav aria-label="Site">
+      <a href="#about">About</a>
+      <a href="https://github.com/agentic-console/vnc-studio">GitHub</a>
+      <a class="btn btn-small" href="#install">Install</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="story" id="top" aria-label="What VNC Studio does">
+      <div class="pin">
+        <canvas class="gl" aria-hidden="true"></canvas>
+
+        <article class="act act-hero on">
+          <div class="copy">
+            <p class="kicker">VNC Studio for VS Code</p>
+            <h1>Your remote desktop.<br />Inside your editor.</h1>
+            <p class="lead">Pick a host from your SSH config, click once, and you are looking at its screen. In a tab, next to your code.</p>
+            <p class="actions">
+              <a class="btn" id="hero-install" href="https://marketplace.visualstudio.com/items?itemName=agentic-console.vnc-studio">Install free</a>
+              <span class="note">Free and open source. VS Code 1.100 or newer.</span>
+            </p>
+            <p class="cue" aria-hidden="true">Scroll</p>
+          </div>
+          <figure class="fig fig-vsc"><div class="vsc">
+            <div class="vsc-title" aria-hidden="true"><span>build-farm - VNC Studio</span></div>
+            <div class="vsc-activity" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i></div>
+            <div class="vsc-side" aria-hidden="true">
+              <h4>VNC STUDIO</h4>
+              <p class="sec">SSH HOSTS <b>3</b></p>
+              <div class="card sel"><i class="up"></i><div><b>build-farm</b><span>alex@198.51.100.24</span></div></div>
+              <div class="card"><i></i><div><b>line4-hmi</b><span>via bastion.example.com</span></div></div>
+              <div class="card"><i></i><div><b>studio-render</b><span>alex@203.0.113.17</span></div></div>
+              <p class="sec">CONNECTIONS <b>1</b></p>
+              <div class="card"><i></i><div><b>Lab bench 7</b><span>192.0.2.57:5900</span></div></div>
+            </div>
+            <div class="vsc-tabs" aria-hidden="true"><span class="off">main.c</span><span>build-farm</span></div>
+            <div class="vsc-view">
+              <img src="/screens/linux-1600.webp" srcset="/screens/linux-960.webp 960w, /screens/linux-1600.webp 1600w"
+                sizes="(min-width: 1100px) 62vw, 92vw" width="1600" height="1000" fetchpriority="high"
+                alt="Illustration: VNC Studio showing a remote Linux desktop in a VS Code tab, with saved hosts in the sidebar" />
+            </div>
+            <div class="vsc-status" aria-hidden="true"><span class="remote">VNC: build-farm</span><span>Connected - 1920 x 1200</span></div>
+          </div></figure>
+        </article>
+
+        <article class="act act-linux">
+          <div class="copy">
+            <p class="kicker">01</p>
+            <h2>Linux</h2>
+            <p class="lead">The build server, the lab bench, the workstation under a desk. VNC Studio finds the display that is running, opens the SSH tunnel, and connects.</p>
+          </div>
+          <figure class="fig fig-mon"><div class="mon">
+            <div class="mon-view"><img src="/screens/linux-1600.webp" srcset="/screens/linux-960.webp 960w, /screens/linux-1600.webp 1600w"
+              sizes="(min-width: 1100px) 62vw, 92vw" width="1600" height="1000"
+              alt="Illustration: a Linux-style desktop with a terminal running a build and a file manager" /></div>
+            <div class="mon-neck" aria-hidden="true"></div><div class="mon-foot" aria-hidden="true"></div>
+          </div></figure>
+        </article>
+
+        <article class="act act-windows">
+          <div class="copy">
+            <p class="kicker">02</p>
+            <h2>Windows</h2>
+            <p class="lead">VNC Studio speaks standard VNC. A Windows PC that runs a VNC server is one more host in your sidebar.</p>
+          </div>
+          <figure class="fig fig-mon"><div class="mon">
+            <div class="mon-view"><img src="/screens/windows-1600.webp" srcset="/screens/windows-960.webp 960w, /screens/windows-1600.webp 1600w"
+              sizes="(min-width: 1100px) 62vw, 92vw" width="1600" height="1000" loading="lazy"
+              alt="Illustration: a Windows-style desktop with an inspection results table and a notes window" /></div>
+            <div class="mon-neck" aria-hidden="true"></div><div class="mon-foot" aria-hidden="true"></div>
+          </div></figure>
+        </article>
+
+        <article class="act act-macos">
+          <div class="copy">
+            <p class="kicker">03</p>
+            <h2>macOS</h2>
+            <p class="lead">The same goes for a Mac with a standard VNC server turned on. Reach it directly, or through SSH.</p>
+          </div>
+          <figure class="fig fig-mon"><div class="mon">
+            <div class="mon-view"><img src="/screens/macos-1600.webp" srcset="/screens/macos-960.webp 960w, /screens/macos-1600.webp 1600w"
+              sizes="(min-width: 1100px) 62vw, 92vw" width="1600" height="1000" loading="lazy"
+              alt="Illustration: a macOS-style desktop with a poster layout and an inspector panel" /></div>
+            <div class="mon-neck" aria-hidden="true"></div><div class="mon-foot" aria-hidden="true"></div>
+          </div></figure>
+        </article>
+
+        <article class="act act-finale">
+          <div class="copy">
+            <h2>All of them. One tab away.</h2>
+            <p class="lead">No tunnel commands. No port numbers. No second app.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="install" id="install" aria-labelledby="install-h">
+      <div class="wrap">
+        <div class="install-main">
+          <h2 id="install-h">Install VNC Studio</h2>
+          <p class="lead">Free, open source, and on the Visual Studio Marketplace.</p>
+          <p class="actions">
+            <a class="btn" href="https://marketplace.visualstudio.com/items?itemName=agentic-console.vnc-studio">Get it on the Marketplace</a>
+            <a class="btn btn-quiet" href="vscode:extension/agentic-console.vnc-studio">Open in VS Code</a>
+          </p>
+        </div>
+        <div class="install-side">
+          <p class="label">Or from a terminal</p>
+          <div class="cli">
+            <code id="cli">code --install-extension agentic-console.vnc-studio</code>
+            <button type="button" id="copy" hidden>Copy</button>
+          </div>
+          <p class="sr-status" id="copy-status" role="status" aria-live="polite"></p>
+          <dl class="needs">
+            <div><dt>VS Code</dt><dd>1.100 or newer, on the desktop</dd></div>
+            <div><dt>Your machine</dt><dd>The OpenSSH client, for SSH hosts</dd></div>
+            <div><dt>Remote machine</dt><dd>A VNC server such as TigerVNC</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="about" id="about" aria-labelledby="about-h">
+      <div class="wrap">
+        <h2 id="about-h">Three things it does well</h2>
+        <ol class="three">
+          <li>
+            <h3>It connects in one click.</h3>
+            <p>It reads your SSH config, signs in through your jump hosts, finds the VNC display that is running, opens the tunnel, and connects.</p>
+          </li>
+          <li>
+            <h3>It keeps your passwords where they belong.</h3>
+            <p>In your operating system's keychain. Never in settings, never in a file, never in a log.</p>
+          </li>
+          <li>
+            <h3>It gets out of your way.</h3>
+            <p>One shortcut and the remote desktop takes the whole screen. The same shortcut brings your editor back.</p>
+          </li>
+        </ol>
+        <div class="safe">
+          <h3>How it keeps you safe</h3>
+          <ul>
+            <li><b>Encryption first.</b> TLS is chosen automatically when the server offers it.</li>
+            <li><b>Credentials never reach the viewer.</b> A local proxy does the handshake. The viewer receives pixels, not passwords.</li>
+            <li><b>Nothing listens on your network.</b> The proxy and the SSH forward bind to 127.0.0.1.</li>
+            <li><b>No telemetry.</b> VNC Studio connects only to the hosts you choose.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div class="maker">
+        <svg viewBox="0 0 256 256" width="44" height="44" aria-hidden="true">
+          <rect width="256" height="256" rx="58" fill="#111827" />
+          <path d="M122 80 H196 a14 14 0 0 1 14 14 V184 a14 14 0 0 1 -14 14 H60 a14 14 0 0 1 -14 -14 V132" stroke="#fff" stroke-width="12.5" stroke-linecap="round" fill="none" />
+          <path d="M70 40 Q79 71 110 80 Q79 89 70 120 Q61 89 30 80 Q61 71 70 40 Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" />
+          <rect x="78" y="118" width="116" height="54" rx="16" fill="#fff" />
+          <path d="M106 133 V157 M94 145 H118" stroke="#111827" stroke-width="8" />
+          <rect x="126" y="149" width="12" height="6" rx="3" fill="#111827" />
+          <rect x="142" y="149" width="12" height="6" rx="3" fill="#111827" />
+          <circle cx="162" cy="152" r="7.5" fill="#111827" />
+          <circle cx="178" cy="138" r="7.5" fill="#111827" />
+        </svg>
+        <p><b>An Agentic Console product.</b><br />VNC Studio is free and MIT licensed.</p>
+      </div>
+      <ul class="links">
+        <li><a href="https://marketplace.visualstudio.com/items?itemName=agentic-console.vnc-studio">Marketplace</a></li>
+        <li><a href="https://github.com/agentic-console/vnc-studio">Source</a></li>
+        <li><a href="https://github.com/agentic-console/vnc-studio/issues">Issues</a></li>
+        <li><a href="https://github.com/agentic-console/vnc-studio/blob/main/SECURITY.md">Security</a></li>
+        <li><a href="https://github.com/agentic-console/vnc-studio/blob/main/LICENSE">License</a></li>
+      </ul>
+      <p class="legal">
+        VNC Studio is developed and tested against Linux VNC servers. Windows and macOS hosts need a server that speaks standard VNC.
+        The desktops on this page are original illustrations; the hosts, users and files shown are fictional.
+        VNC Studio is an independent project. It is not affiliated with or endorsed by RealVNC, TigerVNC, noVNC, Microsoft or Apple.
+        Linux is the registered trademark of Linus Torvalds. Windows and Visual Studio Code are trademarks of the Microsoft group of companies.
+        macOS and Mac are trademarks of Apple Inc.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

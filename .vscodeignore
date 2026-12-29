@@ -11,6 +11,7 @@ build/**
 scripts/**
 docs/**
 assets/**
+site/**
 .gitignore
 .eslintrc.json
 esbuild.js
