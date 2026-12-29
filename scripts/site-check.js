@@ -3,6 +3,8 @@
 // screenshots. Build first: cd site; npm run build
 // Usage: node scripts/site-check.js [output folder]   (set CHROME_EXE if needed)
 //        node scripts/site-check.js --serve [port]    serves the build, compressed as GitHub Pages does
+// SITE_SIZES=<regex> limits the sizes. SITE_CHROME_FLAGS adds Chrome flags, for example
+// "--disable-gpu-vsync --disable-frame-rate-limit" to time the scene without the display's cap.
 const { spawn } = require("child_process");
 const fs = require("fs");
 const http = require("http");
@@ -36,8 +38,8 @@ const SIZES = [
   { name: "ultrawide-3440x1440", width: 3440, height: 1440, scale: 1 },
 ];
 const only = process.env.SITE_SIZES ? new RegExp(process.env.SITE_SIZES) : /./;
-const STOPS = [0, 0.25, 0.45, 0.64, 0.83, 0.9, 0.97];
-const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp", ".png": "image/png" };
+const STOPS = [0, 0.25, 0.36, 0.45, 0.64, 0.83, 0.9, 0.97];
+const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".txt": "text/plain", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function serve(port = 0) {
@@ -115,6 +117,7 @@ const PROBE = `(() => {
     "--hide-scrollbars",
     "--no-first-run",
     "--enable-unsafe-swiftshader",
+    ...(process.env.SITE_CHROME_FLAGS || "").split(" ").filter(Boolean),
     "about:blank",
   ]);
   const cdp = await connect(debugPort);
@@ -138,6 +141,7 @@ const PROBE = `(() => {
     );
     const open = async (size, reduce) => {
       await cdp.send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: !!size.mobile }, session);
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: !!size.mobile }, session);
       await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" }] }, session);
       await cdp.send("Page.navigate", { url }, session);
       for (let i = 0; i < 100 && !(await run("document.readyState === 'complete'").catch(() => false)); i++) {
@@ -160,6 +164,7 @@ const PROBE = `(() => {
       if (!mode.includes("gl-ready")) {
         failures.push(`${size.name}: the 3D stage did not start`);
       }
+      await sleep(1300); // let the opening brighten finish
       for (const p of STOPS) {
         await run(`(() => { const s = document.querySelector(".story"), pin = document.querySelector(".pin");
           scrollTo(0, s.offsetTop + ${p} * (s.offsetHeight - pin.offsetHeight)); })()`);
@@ -175,24 +180,42 @@ const PROBE = `(() => {
       if (errors.length) {
         failures.push(`${size.name}: script errors ${JSON.stringify(errors)}`);
       }
-      if (size.name === "desktop-1536x864") {
+      if (/390x844|1536x864|1920x1080/.test(size.name)) {
         const gpu = await run(`(() => { const g = document.createElement("canvas").getContext("webgl2");
           const e = g && g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "unknown"; })()`);
+        // The display sets the pace (a laptop on battery can tick slower than 60 Hz), so
+        // frames are timed at rest before and after, and the scroll is judged against that.
+        const atRest = () => run(`new Promise((done) => { const d = []; let last = performance.now();
+          requestAnimationFrame(function step(now) { d.push(now - last); last = now;
+            if (d.length < 90) { requestAnimationFrame(step); return; }
+            d.sort((a, b) => a - b); done(+d[45].toFixed(1)); }); })`);
+        const before = await atRest();
         // Scroll the whole story in six seconds and time every frame.
         const perf = await run(`new Promise((done) => {
           const s = document.querySelector(".story"), span = s.offsetHeight - document.querySelector(".pin").offsetHeight;
-          const start = performance.now(); let last = start; const d = [];
+          const start = performance.now(); let last = start; const d = []; let worstAt = 0, worstGap = 0;
           requestAnimationFrame(function step(now) {
-            d.push(now - last); last = now;
             const k = Math.min((now - start) / 6000, 1);
+            if (now - last > worstGap) { worstGap = now - last; worstAt = +k.toFixed(2); }
+            d.push(now - last); last = now;
             scrollTo(0, s.offsetTop + k * span);
             if (k < 1) { requestAnimationFrame(step); return; }
             d.sort((a, b) => a - b);
-            done({ frames: d.length, median: +d[d.length >> 1].toFixed(1), p95: +d[Math.floor(d.length * 0.95)].toFixed(1), worst: +d[d.length - 1].toFixed(1) });
+            done({ frames: d.length, median: +d[d.length >> 1].toFixed(1), p95: +d[Math.floor(d.length * 0.95)].toFixed(1), worst: +d[d.length - 1].toFixed(1), worstAt });
           });
         })`);
-        console.log(`  scroll frame times (ms): ${JSON.stringify(perf)}  renderer: ${gpu}`);
-
+        const pace = Math.max(before, await atRest());
+        await sleep(700); // let the page finish judging its own frame rate
+        const stats = await run("window.__stage ? JSON.stringify(window.__stage()) : 'none'");
+        console.log(`  scroll frame times (ms): ${JSON.stringify(perf)}  at rest: ${pace}  stage: ${stats}  renderer: ${gpu}`);
+        if (perf.median > Math.max(20, pace * 1.2)) {
+          failures.push(`${size.name}: scrolling is slower than the display's own pace (median ${perf.median} ms against ${pace} ms at rest)`);
+        }
+        if (!/"level":0/.test(stats)) {
+          failures.push(`${size.name}: the scene dropped quality to keep up (${stats})`);
+        }
+      }
+      if (size.name === "desktop-1536x864") {
         // Keyboard: focusing the hero button while its act is faded out brings the hero back.
         await run(`(() => { const s = document.querySelector(".story"); scrollTo(0, s.offsetTop + 0.45 * (s.offsetHeight - innerHeight)); })()`);
         await sleep(600);
@@ -219,6 +242,12 @@ const PROBE = `(() => {
       if (mode.includes("is-3d") || stage || overflowX > 0) {
         failures.push(`${size.name}: reduced motion is not a plain page`);
       }
+      // Visit the whole page first, so images that load on approach are in the capture.
+      await run(`(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); }
+        scrollTo(0, 0);
+        await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+        return true; })()`);
       const { cssContentSize } = await cdp.send("Page.getLayoutMetrics", {}, session);
       await shot(`${size.name}-static.png`, {
         captureBeyondViewport: true,
@@ -233,7 +262,7 @@ const PROBE = `(() => {
     const plain = await run(`({
       mode: document.documentElement.className,
       h1: document.querySelector("h1").getBoundingClientRect().height > 0,
-      figures: [...document.querySelectorAll(".fig img")].every((i) => i.getBoundingClientRect().height > 0),
+      figures: [...document.querySelectorAll(".fig:not(.fig-hero-still) img")].every((i) => i.getBoundingClientRect().height > 0),
       install: document.querySelector("#install a.btn").href,
       copyHidden: document.getElementById("copy").hidden,
     })`);

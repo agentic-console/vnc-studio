@@ -14,6 +14,7 @@
   <meta property="og:image" content="https://agentic-console.github.io/vnc-studio/og.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="preload" href="/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>
     // Decide before first paint whether this device gets the pinned 3D story.
     (function () {
@@ -67,6 +68,10 @@
             </p>
             <p class="cue" aria-hidden="true">Scroll</p>
           </div>
+          <figure class="fig fig-still fig-hero-still" aria-hidden="true">
+            <img src="/stills/hero-1200.webp" srcset="/stills/hero-720.webp 720w, /stills/hero-1200.webp 1200w"
+              sizes="(min-width: 56rem) 46vw, 92vw" width="1200" height="1200" alt="" />
+          </figure>
           <figure class="fig fig-vsc"><div class="vsc">
             <div class="vsc-title" aria-hidden="true"><span>build-farm - VNC Studio</span></div>
             <div class="vsc-activity" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i></div>
@@ -81,7 +86,7 @@
             </div>
             <div class="vsc-tabs" aria-hidden="true"><span class="off">main.c</span><span>build-farm</span></div>
             <div class="vsc-view">
-              <img src="/screens/linux-1600.webp" srcset="/screens/linux-960.webp 960w, /screens/linux-1600.webp 1600w"
+              <img src="/screens/linux-1600.webp" srcset="/screens/linux-960.webp 960w, /screens/linux-1600.webp 1600w, /screens/linux-2560.webp 2560w"
                 sizes="(min-width: 1100px) 62vw, 92vw" width="1600" height="1000" fetchpriority="high"
                 alt="Illustration: VNC Studio showing a remote Linux desktop in a VS Code tab, with saved hosts in the sidebar" />
             </div>
@@ -95,12 +100,11 @@
             <h2>Linux</h2>
             <p class="lead">The build server, the lab bench, the workstation under a desk. VNC Studio finds the display that is running, opens the SSH tunnel, and connects.</p>
           </div>
-          <figure class="fig fig-mon"><div class="mon">
-            <div class="mon-view"><img src="/screens/linux-1600.webp" srcset="/screens/linux-960.webp 960w, /screens/linux-1600.webp 1600w"
-              sizes="(min-width: 1100px) 62vw, 92vw" width="1600" height="1000"
-              alt="Illustration: a Linux-style desktop with a terminal running a build and a file manager" /></div>
-            <div class="mon-neck" aria-hidden="true"></div><div class="mon-foot" aria-hidden="true"></div>
-          </div></figure>
+          <figure class="fig fig-still">
+            <img src="/stills/linux-1200.webp" srcset="/stills/linux-720.webp 720w, /stills/linux-1200.webp 1200w"
+              sizes="(min-width: 56rem) 46vw, 92vw" width="1200" height="1200" loading="lazy"
+              alt="Illustration: a monitor, keyboard and mouse on a dark desk. The screen shows a Linux-style desktop with a terminal running a build." />
+          </figure>
         </article>
 
         <article class="act act-windows">
@@ -109,12 +113,11 @@
             <h2>Windows</h2>
             <p class="lead">VNC Studio speaks standard VNC. A Windows PC that runs a VNC server is one more host in your sidebar.</p>
           </div>
-          <figure class="fig fig-mon"><div class="mon">
-            <div class="mon-view"><img src="/screens/windows-1600.webp" srcset="/screens/windows-960.webp 960w, /screens/windows-1600.webp 1600w"
-              sizes="(min-width: 1100px) 62vw, 92vw" width="1600" height="1000" loading="lazy"
-              alt="Illustration: a Windows-style desktop with an inspection results table and a notes window" /></div>
-            <div class="mon-neck" aria-hidden="true"></div><div class="mon-foot" aria-hidden="true"></div>
-          </div></figure>
+          <figure class="fig fig-still">
+            <img src="/stills/windows-1200.webp" srcset="/stills/windows-720.webp 720w, /stills/windows-1200.webp 1200w"
+              sizes="(min-width: 56rem) 46vw, 92vw" width="1200" height="1200" loading="lazy"
+              alt="Illustration: the same desk seen from above. The screen shows a Windows-style desktop with an inspection results table." />
+          </figure>
         </article>
 
         <article class="act act-macos">
@@ -123,12 +126,11 @@
             <h2>macOS</h2>
             <p class="lead">The same goes for a Mac with a standard VNC server turned on. Reach it directly, or through SSH.</p>
           </div>
-          <figure class="fig fig-mon"><div class="mon">
-            <div class="mon-view"><img src="/screens/macos-1600.webp" srcset="/screens/macos-960.webp 960w, /screens/macos-1600.webp 1600w"
-              sizes="(min-width: 1100px) 62vw, 92vw" width="1600" height="1000" loading="lazy"
-              alt="Illustration: a macOS-style desktop with a poster layout and an inspector panel" /></div>
-            <div class="mon-neck" aria-hidden="true"></div><div class="mon-foot" aria-hidden="true"></div>
-          </div></figure>
+          <figure class="fig fig-still">
+            <img src="/stills/macos-1200.webp" srcset="/stills/macos-720.webp 720w, /stills/macos-1200.webp 1200w"
+              sizes="(min-width: 56rem) 46vw, 92vw" width="1200" height="1200" loading="lazy"
+              alt="Illustration: the same desk seen from a low angle. The screen shows a macOS-style desktop with a poster layout." />
+          </figure>
         </article>
 
         <article class="act act-finale">
@@ -183,15 +185,43 @@
             <p>One shortcut and the remote desktop takes the whole screen. The same shortcut brings your editor back.</p>
           </li>
         </ol>
-        <div class="safe">
-          <h3>How it keeps you safe</h3>
-          <ul>
-            <li><b>Encryption first.</b> TLS is chosen automatically when the server offers it.</li>
-            <li><b>Credentials never reach the viewer.</b> A local proxy does the handshake. The viewer receives pixels, not passwords.</li>
-            <li><b>Nothing listens on your network.</b> The proxy and the SSH forward bind to 127.0.0.1.</li>
-            <li><b>No telemetry.</b> VNC Studio connects only to the hosts you choose.</li>
-          </ul>
+      </div>
+    </section>
+
+    <section class="feature" aria-labelledby="full-h">
+      <div class="wrap">
+        <div class="feature-copy">
+          <h2 id="full-h">Full screen that means full screen.</h2>
+          <p class="lead">The viewer leaves the editor, takes its own window, and covers the display. Not the editor area. The display.</p>
+          <dl class="keys">
+            <div><dt>Enter or exit full screen</dt><dd><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Enter</kbd></dd></div>
+            <div><dt>On macOS</dt><dd><kbd>Ctrl</kbd><kbd>Cmd</kbd><kbd>F</kbd></dd></div>
+            <div><dt>Next display, on Windows</dt><dd><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Right</kbd></dd></div>
+          </dl>
+          <p class="note">Esc is not taken from you, so vim and your terminal keep working on the remote side.</p>
         </div>
+        <figure class="shot">
+          <img src="/shots/full-screen.webp" width="1280" height="720" loading="lazy"
+            alt="Illustration: a remote desktop covering the whole display, with a small control bar at the top" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="safety" aria-labelledby="safe-h">
+      <div class="wrap">
+        <h2 id="safe-h">How it keeps you safe</h2>
+        <ol class="path" aria-label="The path from your editor to the remote machine">
+          <li><b>Your editor tab</b><span>Receives pixels, never passwords</span></li>
+          <li><b>Local proxy</b><span>Does the handshake on 127.0.0.1</span></li>
+          <li><b>SSH tunnel</b><span>Your own ssh, keys and jump hosts</span></li>
+          <li><b>Remote machine</b><span>Its VNC port never needs to face the internet</span></li>
+        </ol>
+        <ul class="safe">
+          <li><b>Encryption first.</b> TLS is chosen automatically when the server offers it.</li>
+          <li><b>Passwords live in the OS keychain.</b> Only when you ask, and logs redact them.</li>
+          <li><b>Nothing listens on your network.</b> The proxy and the SSH forward bind to 127.0.0.1.</li>
+          <li><b>No telemetry.</b> VNC Studio connects only to the hosts you choose.</li>
+        </ul>
       </div>
     </section>
   </main>
@@ -225,6 +255,7 @@
         VNC Studio is an independent project. It is not affiliated with or endorsed by RealVNC, TigerVNC, noVNC, Microsoft or Apple.
         Linux is the registered trademark of Linus Torvalds. Windows and Visual Studio Code are trademarks of the Microsoft group of companies.
         macOS and Mac are trademarks of Apple Inc.
+        Headlines are set in Instrument Sans, used under the <a href="/fonts/OFL.txt">SIL Open Font License</a>.
       </p>
     </div>
   </footer>

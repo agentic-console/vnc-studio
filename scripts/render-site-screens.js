@@ -33,7 +33,7 @@ for (const name of names) {
       "--headless=new",
       "--disable-gpu",
       "--hide-scrollbars",
-      "--force-device-scale-factor=1",
+      "--force-device-scale-factor=1.6",
       `--user-data-dir=${path.join(tmp, "profile")}`,
       "--window-size=1600,1000",
       "--virtual-time-budget=1500",
@@ -50,7 +50,9 @@ const py = [
   "tmp, out = sys.argv[1], sys.argv[2]",
   "for name in sys.argv[3:]:",
   "    im = Image.open(f'{tmp}/{name}.png').convert('RGB')",
-  "    im.save(f'{out}/{name}-1600.webp', 'WEBP', quality=82, method=6)",
+  "    assert im.size == (2560, 1600), im.size",
+  "    im.save(f'{out}/{name}-2560.webp', 'WEBP', quality=80, method=6)",
+  "    im.resize((1600, 1000), Image.LANCZOS).save(f'{out}/{name}-1600.webp', 'WEBP', quality=82, method=6)",
   "    im.resize((960, 600), Image.LANCZOS).save(f'{out}/{name}-960.webp', 'WEBP', quality=80, method=6)",
 ].join("\n");
 execFileSync(process.env.PYTHON_EXE || "python", ["-c", py, tmp, outDir, ...names], { stdio: "inherit" });

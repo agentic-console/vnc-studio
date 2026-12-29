@@ -12,47 +12,49 @@
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 1600px; height: 1000px; overflow: hidden; }
-  body { font: 15px/1.4 "Segoe UI", system-ui, sans-serif; color: #e8eef6; position: relative; }
+  /* Sizes are generous on purpose: the monitor shows these at about half scale. */
+  body { font: 19px/1.4 "Segoe UI", system-ui, sans-serif; color: #e8eef6; position: relative; }
   .mono { font-family: Consolas, "Cascadia Mono", monospace; }
   .win { position: absolute; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45); }
   .win .bar { flex: 0 0 auto; display: flex; align-items: center; }
   .win .content { flex: 1 1 auto; min-height: 0; position: relative; }
 
   /* Small generic app icons: a coloured tile with one simple shape. */
-  .ic { display: block; width: 44px; height: 44px; border-radius: 11px; background: var(--c, #556); position: relative; flex: 0 0 auto; }
-  .ic::after { content: ""; position: absolute; inset: 13px; background: rgba(255, 255, 255, 0.9); }
+  .ic { --s: 56px; display: block; width: var(--s); height: var(--s); border-radius: calc(var(--s) * 0.25); background: var(--c, #556);
+    position: relative; flex: 0 0 auto; }
+  .ic::after { content: ""; position: absolute; inset: calc(var(--s) * 0.3); background: rgba(255, 255, 255, 0.9); }
   .ic.round::after { border-radius: 50%; }
-  .ic.sq::after { border-radius: 3px; }
-  .ic.bars::after { inset: 14px 11px; background: repeating-linear-gradient(rgba(255, 255, 255, 0.9) 0 3px, transparent 3px 6.5px); }
-  .ic.ring::after { border-radius: 50%; background: none; border: 4px solid rgba(255, 255, 255, 0.9); }
-  .ic.tri::after { inset: 12px; clip-path: polygon(50% 8%, 96% 92%, 4% 92%); }
-  .ic.dia::after { inset: 12px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .ic.sq::after { border-radius: 4px; }
+  .ic.bars::after { inset: calc(var(--s) * 0.32) calc(var(--s) * 0.25); background: repeating-linear-gradient(rgba(255, 255, 255, 0.9) 0 4px, transparent 4px 8.5px); }
+  .ic.ring::after { border-radius: 50%; background: none; border: 5px solid rgba(255, 255, 255, 0.9); }
+  .ic.tri::after { inset: calc(var(--s) * 0.27); clip-path: polygon(50% 8%, 96% 92%, 4% 92%); }
+  .ic.dia::after { inset: calc(var(--s) * 0.27); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 
   /* ---------- Linux style ---------- */
   .linux { background:
       radial-gradient(900px 620px at 84% 112%, rgba(86, 196, 170, 0.5), transparent 62%),
       radial-gradient(760px 520px at 8% -8%, rgba(70, 120, 200, 0.42), transparent 64%),
       linear-gradient(135deg, #14233c 0%, #1d4660 55%, #287169 100%); }
-  .linux .panel { position: absolute; inset: 0 0 auto 0; height: 36px; background: rgba(6, 10, 18, 0.72); display: flex;
-    align-items: center; justify-content: space-between; padding: 0 18px; font-size: 14.5px; font-weight: 600; }
-  .linux .panel .r { display: flex; gap: 16px; align-items: center; }
-  .linux .panel .r i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #dfe6f0; }
-  .linux .dock { position: absolute; left: 14px; top: 60px; bottom: 24px; width: 68px; border-radius: 18px; background: rgba(6, 10, 18, 0.55);
-    display: flex; flex-direction: column; align-items: center; gap: 13px; padding: 13px 0; }
-  .linux .win { border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); }
-  .linux .bar { height: 40px; background: #2a2f3a; padding: 0 14px; gap: 9px; font-size: 14px; color: #c9d1dc; }
-  .linux .bar b { margin-left: auto; display: flex; gap: 9px; }
-  .linux .bar b i { width: 13px; height: 13px; border-radius: 50%; background: #586070; }
-  .linux .term { left: 128px; top: 92px; width: 900px; height: 590px; background: #10141b; }
-  .linux .term pre { margin: 0; padding: 18px 22px; font: 17px/1.62 Consolas, "Cascadia Mono", monospace; color: #c8d3e0; }
+  .linux .panel { position: absolute; inset: 0 0 auto 0; height: 46px; background: rgba(6, 10, 18, 0.72); display: flex;
+    align-items: center; justify-content: space-between; padding: 0 22px; font-size: 19px; font-weight: 600; }
+  .linux .panel .r { display: flex; gap: 18px; align-items: center; }
+  .linux .panel .r i { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #dfe6f0; }
+  .linux .dock { position: absolute; left: 16px; top: 70px; bottom: 28px; width: 84px; border-radius: 22px; background: rgba(6, 10, 18, 0.55);
+    display: flex; flex-direction: column; align-items: center; gap: 15px; padding: 15px 0; }
+  .linux .win { border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.1); }
+  .linux .bar { height: 50px; background: #2a2f3a; padding: 0 18px; gap: 11px; font-size: 19px; color: #c9d1dc; }
+  .linux .bar b { margin-left: auto; display: flex; gap: 11px; }
+  .linux .bar b i { width: 16px; height: 16px; border-radius: 50%; background: #586070; }
+  .linux .term { left: 150px; top: 100px; width: 930px; height: 500px; background: #10141b; }
+  .linux .term pre { margin: 0; padding: 22px 26px; font: 25px/1.6 Consolas, "Cascadia Mono", monospace; color: #c8d3e0; }
   .linux .term em { color: #89d185; font-style: normal; }
   .linux .term s { color: #7fb2ff; text-decoration: none; }
-  .linux .files { left: 1000px; top: 330px; width: 520px; height: 560px; background: #f3f5f8; color: #2a3140; }
+  .linux .files { left: 1000px; top: 400px; width: 540px; height: 500px; background: #f3f5f8; color: #2a3140; }
   .linux .files .bar { background: #e2e6ec; color: #3a4252; }
-  .linux .files p { margin: 0; padding: 13px 20px; font-size: 15.5px; border-bottom: 1px solid #e3e7ee; display: flex; gap: 12px; align-items: center; }
-  .linux .files p::before { content: ""; width: 20px; height: 20px; border-radius: 4px; background: #7aa7e0; flex: 0 0 auto; }
+  .linux .files p { margin: 0; padding: 16px 22px; font-size: 21px; border-bottom: 1px solid #e3e7ee; display: flex; gap: 14px; align-items: center; }
+  .linux .files p::before { content: ""; width: 26px; height: 26px; border-radius: 5px; background: #7aa7e0; flex: 0 0 auto; }
   .linux .files p.dir::before { background: #e3b45c; }
-  .linux .files p span { margin-left: auto; color: #7c8798; font-size: 13.5px; }
+  .linux .files p span { margin-left: auto; color: #7c8798; font-size: 17px; }
 
   /* ---------- Windows style ---------- */
   .windows { color: #1d232d; background: linear-gradient(118deg, #1f1208 0%, #6e3a12 38%, #c9772a 68%, #f0c26a 100%); }
@@ -60,43 +62,42 @@
   .windows .plane.a { background: linear-gradient(160deg, rgba(255, 214, 140, 0.34), rgba(255, 214, 140, 0)); clip-path: polygon(46% 0, 100% 0, 100% 72%, 70% 100%, 30% 100%); }
   .windows .plane.b { background: linear-gradient(200deg, rgba(60, 24, 6, 0.5), rgba(60, 24, 6, 0)); clip-path: polygon(0 34%, 52% 100%, 0 100%); }
   .windows .plane.c { background: linear-gradient(180deg, rgba(255, 240, 210, 0.22), rgba(255, 240, 210, 0)); clip-path: polygon(64% 0, 84% 0, 58% 100%, 38% 100%); }
-  .windows .task { position: absolute; inset: auto 0 0 0; height: 58px; background: rgba(240, 242, 246, 0.86); display: flex; align-items: center;
-    justify-content: center; gap: 12px; }
-  .windows .task .ic { width: 38px; height: 38px; border-radius: 8px; }
-  .windows .task .ic::after { inset: 11px; }
-  .windows .task .launch { width: 38px; height: 38px; border-radius: 8px; background:
-      radial-gradient(circle, #2b5fb8 0 3.2px, transparent 3.6px) 0 0 / 12.66px 12.66px; }
-  .windows .task .search { width: 270px; height: 38px; border-radius: 19px; background: #fff; border: 1px solid #d5d9e0; display: flex;
-    align-items: center; padding: 0 16px; color: #707a8a; font-size: 14.5px; }
-  .windows .task .tray { position: absolute; right: 20px; top: 0; bottom: 0; display: flex; align-items: center; gap: 16px; font-size: 13.5px;
+  .windows .task { position: absolute; inset: auto 0 0 0; height: 72px; background: rgba(240, 242, 246, 0.86); display: flex; align-items: center;
+    justify-content: center; gap: 14px; }
+  .windows .task .ic { --s: 48px; }
+  .windows .task .launch { width: 48px; height: 48px; border-radius: 10px; background:
+      radial-gradient(circle, #2b5fb8 0 4px, transparent 4.5px) 0 0 / 16px 16px; }
+  .windows .task .search { width: 320px; height: 48px; border-radius: 24px; background: #fff; border: 1px solid #d5d9e0; display: flex;
+    align-items: center; padding: 0 22px; color: #707a8a; font-size: 19px; }
+  .windows .task .tray { position: absolute; right: 24px; top: 0; bottom: 0; display: flex; align-items: center; gap: 18px; font-size: 17px;
     text-align: right; line-height: 1.25; color: #2a313c; }
-  .windows .task .tray i { width: 15px; height: 15px; border: 2px solid #4a5361; border-radius: 3px; }
-  .windows .win { border-radius: 9px; border: 1px solid rgba(0, 0, 0, 0.22); background: #fbfcfd; }
-  .windows .bar { height: 40px; padding-left: 14px; font-size: 14px; color: #2a313c; background: #eef1f5; }
+  .windows .task .tray i { width: 19px; height: 19px; border: 2.5px solid #4a5361; border-radius: 4px; }
+  .windows .win { border-radius: 10px; border: 1px solid rgba(0, 0, 0, 0.22); background: #fbfcfd; }
+  .windows .bar { height: 50px; padding-left: 18px; font-size: 19px; color: #2a313c; background: #eef1f5; }
   .windows .bar b { margin-left: auto; display: flex; height: 100%; }
-  .windows .bar b i { width: 52px; height: 100%; position: relative; }
-  .windows .bar b i::after { content: ""; position: absolute; left: 20px; top: 14px; width: 12px; height: 12px; }
-  .windows .bar b i:nth-child(1)::after { border-bottom: 1.6px solid #2a313c; height: 7px; }
-  .windows .bar b i:nth-child(2)::after { border: 1.6px solid #2a313c; }
+  .windows .bar b i { width: 62px; height: 100%; position: relative; }
+  .windows .bar b i::after { content: ""; position: absolute; left: 24px; top: 18px; width: 14px; height: 14px; }
+  .windows .bar b i:nth-child(1)::after { border-bottom: 2px solid #2a313c; height: 8px; }
+  .windows .bar b i:nth-child(2)::after { border: 2px solid #2a313c; }
   .windows .bar b i:nth-child(3)::after { background:
       linear-gradient(45deg, transparent 44%, #2a313c 44% 56%, transparent 56%),
       linear-gradient(-45deg, transparent 44%, #2a313c 44% 56%, transparent 56%); }
-  .windows .results { left: 96px; top: 70px; width: 980px; height: 700px; }
-  .windows .tool { height: 52px; border-bottom: 1px solid #e2e6ec; display: flex; align-items: center; gap: 10px; padding: 0 18px; }
-  .windows .tool span { height: 30px; padding: 0 14px; border-radius: 6px; border: 1px solid #d5d9e0; display: flex; align-items: center; font-size: 13.5px; }
+  .windows .results { left: 80px; top: 56px; width: 1010px; height: 760px; }
+  .windows .tool { height: 68px; border-bottom: 1px solid #e2e6ec; display: flex; align-items: center; gap: 12px; padding: 0 22px; }
+  .windows .tool span { height: 42px; padding: 0 18px; border-radius: 7px; border: 1px solid #d5d9e0; display: flex; align-items: center; font-size: 18px; }
   .windows .tool span.on { background: #2b5fb8; border-color: #2b5fb8; color: #fff; }
-  .windows .kpi { display: flex; gap: 14px; padding: 18px 18px 6px; }
-  .windows .kpi div { flex: 1; border: 1px solid #e2e6ec; border-radius: 8px; padding: 12px 16px; }
-  .windows .kpi small { display: block; color: #6b7585; font-size: 13px; }
-  .windows .kpi strong { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .windows table { width: calc(100% - 36px); margin: 12px 18px; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
-  .windows th { text-align: left; font-weight: 600; color: #6b7585; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid #d5d9e0; }
-  .windows td { padding: 10px; border-bottom: 1px solid #eceff3; }
-  .windows td i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; background: #2f9e5b; }
+  .windows .kpi { display: flex; gap: 16px; padding: 22px 22px 8px; }
+  .windows .kpi div { flex: 1; border: 1px solid #e2e6ec; border-radius: 10px; padding: 14px 18px; }
+  .windows .kpi small { display: block; color: #6b7585; font-size: 17px; }
+  .windows .kpi strong { font-size: 42px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .windows table { width: calc(100% - 44px); margin: 14px 22px; border-collapse: collapse; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .windows th { text-align: left; font-weight: 600; color: #6b7585; font-size: 16.5px; padding: 10px 12px; border-bottom: 1px solid #d5d9e0; }
+  .windows td { padding: 13px 12px; border-bottom: 1px solid #eceff3; }
+  .windows td i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 10px; background: #2f9e5b; }
   .windows td i.no { background: #c9772a; }
-  .windows .notes { left: 1030px; top: 250px; width: 480px; height: 560px; }
-  .windows .notes .content { padding: 18px 22px; font-size: 15.5px; line-height: 1.7; color: #2a313c; }
-  .windows .notes u { display: block; height: 11px; border-radius: 3px; background: #e2e6ec; margin: 12px 0; text-decoration: none; }
+  .windows .notes { left: 1050px; top: 300px; width: 480px; height: 500px; }
+  .windows .notes .content { padding: 22px 26px; font-size: 21px; line-height: 1.6; color: #2a313c; }
+  .windows .notes u { display: block; height: 14px; border-radius: 4px; background: #e2e6ec; margin: 14px 0; text-decoration: none; }
 
   /* ---------- macOS style ---------- */
   .macos { color: #1f2622; background: linear-gradient(180deg, #ead9bf 0%, #dcd7bd 42%, #c4d2b8 100%); }
@@ -105,38 +106,37 @@
   .macos .hill.b { bottom: -260px; height: 640px; background: #6f9382; left: 28%; width: 110%; }
   .macos .hill.c { bottom: -330px; height: 600px; background: #456a5e; left: -18%; width: 96%; }
   .macos .sun { position: absolute; right: 250px; top: 120px; width: 150px; height: 150px; border-radius: 50%; background: #f6ecd6; opacity: 0.85; }
-  .macos .menu { position: absolute; inset: 0 0 auto 0; height: 32px; background: rgba(250, 247, 240, 0.74); display: flex; align-items: center;
-    gap: 22px; padding: 0 18px; font-size: 14.5px; }
-  .macos .menu .dot { width: 14px; height: 14px; border-radius: 50%; background: #1f2622; }
+  .macos .menu { position: absolute; inset: 0 0 auto 0; height: 42px; background: rgba(250, 247, 240, 0.74); display: flex; align-items: center;
+    gap: 26px; padding: 0 22px; font-size: 19px; }
+  .macos .menu .dot { width: 18px; height: 18px; border-radius: 50%; background: #1f2622; }
   .macos .menu b { font-weight: 700; }
-  .macos .menu .r { margin-left: auto; display: flex; gap: 16px; align-items: center; font-weight: 600; }
-  .macos .menu .r i { width: 18px; height: 11px; border: 2px solid #1f2622; border-radius: 3px; }
-  .macos .dockbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 9px 11px; border-radius: 22px;
-    background: rgba(250, 247, 240, 0.5); border: 1px solid rgba(255, 255, 255, 0.5); display: flex; gap: 10px; }
-  .macos .dockbar .ic { width: 52px; height: 52px; border-radius: 13px; }
-  .macos .dockbar .ic::after { inset: 16px; }
-  .macos .win { border-radius: 13px; border: 1px solid rgba(0, 0, 0, 0.18); background: #faf8f4; }
-  .macos .bar { height: 42px; padding: 0 16px; gap: 9px; font-size: 14.5px; font-weight: 600; color: #3a4640; background: #eeeae2;
+  .macos .menu .r { margin-left: auto; display: flex; gap: 18px; align-items: center; font-weight: 600; }
+  .macos .menu .r i { width: 24px; height: 14px; border: 2.5px solid #1f2622; border-radius: 4px; }
+  .macos .dockbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 11px 13px; border-radius: 26px;
+    background: rgba(250, 247, 240, 0.5); border: 1px solid rgba(255, 255, 255, 0.5); display: flex; gap: 12px; }
+  .macos .dockbar .ic { --s: 62px; }
+  .macos .win { border-radius: 15px; border: 1px solid rgba(0, 0, 0, 0.18); background: #faf8f4; }
+  .macos .bar { height: 52px; padding: 0 20px; gap: 11px; font-size: 19px; font-weight: 600; color: #3a4640; background: #eeeae2;
     border-bottom: 1px solid #ddd7cb; }
-  .macos .bar i { width: 13px; height: 13px; border-radius: 50%; background: #b9b3a6; }
+  .macos .bar i { width: 16px; height: 16px; border-radius: 50%; background: #b9b3a6; }
   .macos .bar span { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
-  .macos .doc { left: 150px; top: 74px; width: 880px; height: 720px; }
+  .macos .doc { left: 130px; top: 78px; width: 860px; height: 760px; }
   .macos .doc .content { background: #d9d4c8; display: flex; align-items: center; justify-content: center; }
   .macos .poster { width: 430px; height: 590px; background: #f4efe4; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22); position: relative; overflow: hidden; }
   .macos .poster .blk { position: absolute; left: 0; right: 0; top: 0; height: 56%; background: #456a5e; }
   .macos .poster .arc { position: absolute; left: 50%; top: 22%; width: 300px; height: 300px; margin-left: -150px; border-radius: 50%; background: #e8b65a; }
   .macos .poster h2 { position: absolute; left: 30px; right: 30px; top: 61%; margin: 0; font-size: 46px; line-height: 0.98; letter-spacing: -0.035em;
     font-weight: 750; color: #1f2622; }
-  .macos .poster p { position: absolute; left: 30px; bottom: 26px; margin: 0; font-size: 14.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #5a665f; }
-  .macos .insp { left: 1010px; top: 180px; width: 430px; height: 520px; }
-  .macos .insp .content { padding: 18px 20px; font-size: 14.5px; }
-  .macos .insp label { display: flex; justify-content: space-between; color: #5a665f; margin-top: 16px; font-variant-numeric: tabular-nums; }
-  .macos .insp .sl { height: 6px; border-radius: 3px; background: #ddd7cb; margin-top: 9px; position: relative; }
-  .macos .insp .sl::before { content: ""; position: absolute; inset: 0 var(--r, 40%) 0 0; border-radius: 3px; background: #456a5e; }
-  .macos .insp .sl::after { content: ""; position: absolute; right: var(--r, 40%); top: -6px; width: 18px; height: 18px; margin-right: -9px;
+  .macos .poster p { position: absolute; left: 30px; bottom: 26px; margin: 0; font-size: 17px; letter-spacing: 0.08em; text-transform: uppercase; color: #5a665f; }
+  .macos .insp { left: 960px; top: 190px; width: 500px; height: 580px; }
+  .macos .insp .content { padding: 14px 26px; font-size: 20px; }
+  .macos .insp label { display: flex; justify-content: space-between; color: #5a665f; margin-top: 24px; font-variant-numeric: tabular-nums; }
+  .macos .insp .sl { height: 8px; border-radius: 4px; background: #ddd7cb; margin-top: 13px; position: relative; }
+  .macos .insp .sl::before { content: ""; position: absolute; inset: 0 var(--r, 40%) 0 0; border-radius: 4px; background: #456a5e; }
+  .macos .insp .sl::after { content: ""; position: absolute; right: var(--r, 40%); top: -8px; width: 24px; height: 24px; margin-right: -12px;
     border-radius: 50%; background: #fff; border: 1px solid #b9b3a6; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
-  .macos .insp .sw { display: flex; gap: 10px; margin-top: 12px; }
-  .macos .insp .sw i { width: 46px; height: 46px; border-radius: 10px; border: 1px solid rgba(0, 0, 0, 0.12); }
+  .macos .insp .sw { display: flex; gap: 12px; margin-top: 14px; }
+  .macos .insp .sw i { width: 58px; height: 58px; border-radius: 12px; border: 1px solid rgba(0, 0, 0, 0.12); }
 </style>
 </head>
 <body>
@@ -152,21 +152,16 @@
       </div>
       <div class="win term"><div class="bar">alex@build-farm: ~/firmware<b><i></i><i></i><i></i></b></div><div class="content">
 <pre><em>alex@build-farm</em>:<s>~/firmware</s>$ make -j16 release
-[ 18%] Building target hal
 [ 42%] Building target core
 [ 71%] Linking libsignal.so
-[ 93%] Packing firmware-2.4.0.bin
 [100%] Built target firmware
 <em>alex@build-farm</em>:<s>~/firmware</s>$ ./run-tests --suite smoke
 running 318 tests on 16 workers
 318 passed, 0 failed in 41.2s
-<em>alex@build-farm</em>:<s>~/firmware</s>$ sha256sum firmware-2.4.0.bin
-9f2c41d0a7e3...b61e  firmware-2.4.0.bin
 <em>alex@build-farm</em>:<s>~/firmware</s>$ _</pre></div></div>
       <div class="win files"><div class="bar">Files - release<b><i></i><i></i><i></i></b></div><div class="content">
         <p class="dir">symbols<span>Folder</span></p><p>firmware-2.4.0.bin<span>18.4 MB</span></p><p>release-notes.md<span>6 KB</span></p>
-        <p>test-report.html<span>212 KB</span></p><p>checksums.sha256<span>1 KB</span></p><p>build.log<span>94 KB</span></p>
-        <p class="dir">previous<span>Folder</span></p></div></div>`,
+        <p>test-report.html<span>212 KB</span></p><p>checksums.sha256<span>1 KB</span></p><p>build.log<span>94 KB</span></p></div></div>`,
 
     windows: () => `
       <div class="plane a"></div><div class="plane b"></div><div class="plane c"></div>
@@ -180,11 +175,10 @@ running 318 tests on 16 workers
           <tr><td>L4-208843</td><td>7</td><td>11.1 Nm</td><td>0.02 mbar</td><td><i class="no"></i>Recheck</td></tr>
           <tr><td>L4-208844</td><td>7</td><td>12.5 Nm</td><td>0.02 mbar</td><td><i></i>Pass</td></tr>
           <tr><td>L4-208845</td><td>7</td><td>12.3 Nm</td><td>0.04 mbar</td><td><i></i>Pass</td></tr>
-          <tr><td>L4-208846</td><td>7</td><td>12.7 Nm</td><td>0.02 mbar</td><td><i></i>Pass</td></tr>
-          <tr><td>L4-208847</td><td>7</td><td>12.4 Nm</td><td>0.03 mbar</td><td><i></i>Pass</td></tr></table></div></div>
+          <tr><td>L4-208846</td><td>7</td><td>12.7 Nm</td><td>0.02 mbar</td><td><i></i>Pass</td></tr></table></div></div>
       <div class="win notes"><div class="bar">Shift notes<b><i></i><i></i><i></i></b></div><div class="content">
-        Station 7 torque head recalibrated at 09:15.<u style="width:92%"></u><u style="width:78%"></u><u style="width:85%"></u>
-        Recheck L4-208843 after lunch.<u style="width:70%"></u><u style="width:88%"></u><u style="width:54%"></u></div></div>
+        Station 7 torque head recalibrated at 09:15.<u style="width:92%"></u><u style="width:78%"></u>
+        Recheck L4-208843 after lunch.<u style="width:70%"></u><u style="width:54%"></u></div></div>
       <div class="task"><i class="launch"></i><div class="search">Search</div>
         ${ic("sq", "#2b5fb8")}${ic("bars", "#3a4250")}${ic("round", "#c9772a")}${ic("tri", "#2f9e5b")}${ic("ring", "#8a5fb0")}
         <div class="tray"><i></i><i></i><span>10:42<br>Tue 14</span></div></div>`,
