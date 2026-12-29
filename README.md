@@ -8,6 +8,8 @@ You already live in VS Code. Your remote machines should live there too.
 
 VNC Studio puts a full remote desktop in an editor tab. Pick a host from your SSH config, click once, and you are looking at its screen. No tunnel commands. No port numbers. No second app.
 
+See it in motion at [agentic-console.github.io/vnc-studio](https://agentic-console.github.io/vnc-studio/).
+
 ## Three things it does well
 
 **It connects in one click.** VNC Studio reads your SSH config, signs in through your jump hosts, finds the VNC display that is running, opens the tunnel, and connects. If no display is running, it offers to start one.
